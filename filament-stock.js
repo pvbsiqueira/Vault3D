@@ -69,7 +69,7 @@ export function onStockChanged(cb) {
   return () => listeners.delete(cb);
 }
 
-function spoolLabel(s) {
+export function spoolLabel(s) {
   return [s.brand, s.material, s.line, s.colorName].filter(Boolean).join(' ');
 }
 

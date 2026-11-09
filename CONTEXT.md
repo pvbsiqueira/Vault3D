@@ -36,6 +36,18 @@ _Avoid_: Inventário
 O material e a cor que uma Mesa pede para ser impressa. O app compara os Filamentos de uma Mesa com o Estoque para dizer se o usuário já tem o que precisa.
 _Avoid_: Carretel
 
+### Custos
+
+**Calculadora**:
+A página em que o usuário preenche filamentos, tempo de impressão e taxas para saber o Custo da peça e o Preço de venda. Os carretéis vêm do Estoque, mas o peso e o tempo são digitados: ela não lê os Modelos.
+
+**Custo da peça**:
+A soma de filamentos, energia, desgaste e falhas. Desgaste e falhas são porcentagens sobre filamentos + energia.
+_Avoid_: Preço de custo
+
+**Preço de venda**:
+O Custo da peça acrescido da porcentagem de lucro que o usuário escolheu.
+
 ### Fora da Biblioteca
 
 **Em Alta**:

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="filaments.css">
+  <link rel="stylesheet" href="calculator.css">
   <link rel="stylesheet" href="whats-new.css">
   <link rel="icon" type="image/png" href="build/icon.png">
 </head>
@@ -182,6 +183,12 @@
               </span>
               <span class="nav-label">Filamentos</span>
               <span class="nav-badge" id="sidebarFilamentsCountBadge" hidden>0</span>
+            </button>
+            <button class="sidebar-nav-item" id="navCalculator" data-section="calculator" type="button" title="Calcule o custo e o preço de venda de uma peça">
+              <span class="nav-icon calculator-nav-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><path d="M16 10h.01"></path><path d="M12 10h.01"></path><path d="M8 10h.01"></path><path d="M12 14h.01"></path><path d="M8 14h.01"></path><path d="M12 18h.01"></path><path d="M8 18h.01"></path></svg>
+              </span>
+              <span class="nav-label">Calculadora</span>
             </button>
           </nav>
         </div>
@@ -575,6 +582,9 @@
 
         <!-- Página Filamentos: estoque de carretéis (filament-stock.js) -->
         <div id="filamentsContainer" class="filaments-view" style="display: none;"></div>
+
+        <!-- Página Calculadora: custo e preço de venda de uma peça (calculator-page.js) -->
+        <div id="calculatorContainer" class="calculator-view" style="display: none;"></div>
 
       </main>
     </div>
