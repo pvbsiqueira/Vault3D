@@ -4,7 +4,7 @@
  */
 import { calculateCost, DEFAULT_RATES } from './cost-calculator.js';
 import { getSpools, spoolLabel } from './filament-stock.js';
-import { isEmptySpool } from './filament-match.js';
+import { isEmptySpool, normalizeHex } from './filament-match.js';
 
 const PREFS_KEY = 'vault3d_calculator_prefs';
 const MANUAL = 'manual';
@@ -179,7 +179,10 @@ function addRow() {
   row.innerHTML = `
     <label class="fil-field">
       <span>Carretel</span>
-      <select data-calc-spool></select>
+      <div class="calc-spool-select">
+        <i class="fil-swatch calc-swatch" data-calc-swatch aria-hidden="true"></i>
+        <select data-calc-spool></select>
+      </div>
     </label>
     <label class="fil-field">
       <span>Quantidade</span>
@@ -209,6 +212,15 @@ function applySpoolWeight(row) {
   const parts = rowParts(row);
   parts.price.value = '';
   parts.weight.value = spool ? spool.totalG : DEFAULT_SPOOL_GRAMS;
+}
+
+/** Círculo com a cor do carretel escolhido; some em "Digitar manualmente" */
+function updateRowSwatch(row) {
+  const spool = rowSpool(row);
+  const swatch = row.querySelector('[data-calc-swatch]');
+  swatch.hidden = !spool;
+  swatch.parentElement.classList.toggle('has-swatch', !!spool);
+  if (spool) swatch.style.background = normalizeHex(spool.colorHex) || '#5b6878';
 }
 
 function updateRowNote(row) {
@@ -245,7 +257,10 @@ function setOutput(name, text) {
 
 function update() {
   const rows = Array.from(rowsEl.children);
-  rows.forEach(updateRowNote);
+  rows.forEach((row) => {
+    updateRowNote(row);
+    updateRowSwatch(row);
+  });
   rowsEl.classList.toggle('has-single-row', rows.length === 1);
 
   const result = calculateCost({

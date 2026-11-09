@@ -110,6 +110,37 @@ test('Remove um filamento e mantém pelo menos uma linha', async () => {
   assert.equal(await rows.first().locator('[data-calc-remove]').isVisible(), false);
 });
 
+test('O carretel do Estoque mostra um círculo com a sua cor', async () => {
+  const select = rows.first().locator('[data-calc-spool]');
+  const swatch = rows.first().locator('[data-calc-swatch]');
+  const color = () => swatch.evaluate(el => getComputedStyle(el).backgroundColor);
+  await select.selectOption('a');
+  assert.equal(await swatch.isVisible(), true);
+  assert.equal(await color(), 'rgb(0, 0, 0)');
+  await select.selectOption('b');
+  assert.equal(await color(), 'rgb(136, 136, 136)');
+  await select.selectOption('manual');
+  assert.equal(await swatch.isVisible(), false);
+  await select.selectOption('a');
+});
+
+test('Clicar no círculo abre o seletor do carretel, ele não fica na frente', async () => {
+  const box = await rows.first().locator('[data-calc-swatch]').boundingBox();
+  const tag = await window.evaluate(([x, y]) => document.elementFromPoint(x, y).tagName, [box.x + box.width / 2, box.y + box.height / 2]);
+  assert.equal(tag, 'SELECT');
+});
+
+test('Carretel novo começa sem marca preenchida, mesmo já havendo outros no Estoque', async () => {
+  await window.locator('#navFilaments').click();
+  await window.locator('#filamentsContainer [data-fil-add]').first().click();
+  const brand = window.locator('.fil-dialog input[name="brand"]');
+  await brand.waitFor({ state: 'visible' });
+  assert.equal(await brand.inputValue(), '');
+  await window.locator('.fil-dialog .btn-cancel-logout').click();
+  await window.locator('#navCalculator').click();
+  await page.waitFor({ state: 'visible' });
+});
+
 test('O que foi digitado continua ao trocar de página', async () => {
   await window.locator('#navAllModels').click();
   await page.waitFor({ state: 'hidden' });

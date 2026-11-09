@@ -386,7 +386,8 @@ function openSpoolDialog(spool, focus) {
   el.querySelector('#filBrandList').innerHTML = brandSuggestions(stock.customBrands).map(b => `<option value="${esc(b)}">`).join('');
 
   const last = stock.spools[stock.spools.length - 1];
-  const src = spool || { brand: last ? last.brand : '', material: last ? last.material : 'PLA', line: '', totalG: 1000, remainingG: 1000, price: null, colorHex: FILAMENT_COLORS[0].hex, colorName: FILAMENT_COLORS[0].name };
+  // A marca começa vazia: com o campo preenchido, a lista de sugestões só mostra o que combina com ele
+  const src = spool || { brand: '', material: last ? last.material : 'PLA', line: '', totalG: 1000, remainingG: 1000, price: null, colorHex: FILAMENT_COLORS[0].hex, colorName: FILAMENT_COLORS[0].name };
   f.brand.value = src.brand || '';
   f.brand.dispatchEvent(new Event('input'));
   f.material.value = FILAMENT_MATERIALS.includes(src.material) ? src.material : 'Outro';

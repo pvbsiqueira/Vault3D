@@ -21,6 +21,9 @@ body.is-calculator-page .btn-whats-new { display: none; }
   padding: 12px 0; border-bottom: 1px solid var(--line);
 }
 .calc-row:first-child { padding-top: 0; }
+.calc-spool-select { position: relative; }
+.calc-spool-select.has-swatch select { padding-left: 38px; }
+.calc-swatch { position: absolute; left: 9px; top: 7px; width: 20px; height: 20px; cursor: default; pointer-events: none; }
 .calc-remove { margin-bottom: 3px; }
 .has-single-row .calc-remove { visibility: hidden; }
 .calc-manual { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
