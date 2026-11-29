@@ -59,8 +59,9 @@ export async function launchVault3D() {
     supabaseRequests,
     trendingCalls: () => app.evaluate(() => globalThis.__trendingCalls),
 
-    /** A Biblioteca está na tela (usuário fictício já logado) */
+    /** A Biblioteca está na tela (usuário fictício já logado) e o app terminou de ligar os eventos */
     async waitForLibrary() {
+      await window.locator('#authContainer').waitFor({ state: 'hidden' });
       await window.locator('#dashboardLayout').waitFor({ state: 'visible' });
     },
 

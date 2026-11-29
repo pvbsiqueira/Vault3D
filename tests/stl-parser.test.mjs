@@ -42,7 +42,7 @@ test('STL ASCII: mesmo cubo dá o mesmo resultado', () => {
 });
 
 test('Arquivo de exemplo do app (cubo de calibração) é lido', () => {
-  const r = parseSTL(toArrayBuffer(readFileSync(new URL('../sample_models/cubo_calibracao_20mm.stl', import.meta.url))));
+  const r = parseSTL(toArrayBuffer(readFileSync(new URL('./smoke/fixtures/pasta-exemplo/cubo_calibracao_20mm.stl', import.meta.url))));
   assert.ok(r.triangleCount > 0);
   assert.ok(Math.abs(r.bounds.size.x - 20) < 0.01);
 });

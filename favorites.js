@@ -67,6 +67,21 @@ export function addFileFavorite(favs, model) {
 }
 
 /**
+ * A pasta mudou de nome no disco: os favoritos dela passam para o nome novo.
+ * Retorna true quando a lista mudou e precisa ser salva.
+ */
+export function renameFolderFavorites(favs, oldName, newName) {
+  const oldPrefix = `${FILE_PREFIX}${String(oldName).toLowerCase()}/`;
+  const newPrefix = `${FILE_PREFIX}${String(newName).toLowerCase()}/`;
+  const keys = Array.from(favs).filter(k => k.startsWith(oldPrefix));
+  keys.forEach(k => {
+    favs.delete(k);
+    favs.add(newPrefix + k.slice(oldPrefix.length));
+  });
+  return keys.length > 0;
+}
+
+/**
  * Tira o arquivo dos favoritos, incluindo as chaves antigas que apontavam para ele
  */
 export function removeFileFavorite(favs, model) {

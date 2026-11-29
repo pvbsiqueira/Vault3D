@@ -123,9 +123,7 @@ export async function saveFolderToDB(folderData) {
       store.put({
         id: folderData.id,
         name: folderData.name,
-        handle: folderData.handle || null,
         count: folderData.count || 0,
-        isSample: !!folderData.isSample,
         diskPath: folderData.diskPath || null,
         savedAt: Date.now()
       });
@@ -157,21 +155,6 @@ export async function removeFolderFromDB(folderId) {
   }
 }
 
-export async function clearAllFoldersFromDB() {
-  try {
-    const db = await openFoldersDB();
-    const tx = db.transaction(STORE_FOLDERS, 'readwrite');
-    tx.objectStore(STORE_FOLDERS).clear();
-    return new Promise((resolve) => {
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-    });
-  } catch (err) {
-    console.warn('Erro ao limpar pastas no IndexedDB:', err);
-    return false;
-  }
-}
-
 export async function getAllFoldersFromDB() {
   try {
     const db = await openFoldersDB();
@@ -198,6 +181,35 @@ export async function getAllFoldersFromDB() {
   } catch (err) {
     console.warn('Erro ao ler pastas do IndexedDB:', err);
     return [];
+  }
+}
+
+/**
+ * A pasta mudou de nome no disco: passa miniaturas e capas escolhidas para o nome novo
+ */
+export async function renameFolderInThumbnailCache(oldName, newName) {
+  try {
+    const db = await openFoldersDB();
+    const tx = db.transaction(STORE_THUMBS, 'readwrite');
+    const store = tx.objectStore(STORE_THUMBS);
+    const req = store.openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const [, version = '', rest] = String(cursor.key).match(/^(s\d+:)?(.*)$/s);
+      if (rest.startsWith(oldName + ':')) {
+        store.put({ ...cursor.value, key: version + newName + rest.slice(oldName.length) });
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+    return new Promise((resolve) => {
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch (err) {
+    console.warn('Erro ao renomear a pasta no cache de miniaturas:', err);
+    return false;
   }
 }
 

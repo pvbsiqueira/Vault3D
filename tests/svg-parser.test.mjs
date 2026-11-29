@@ -75,6 +75,6 @@ test('Medida do desenho é a do contorno, na escala da folha', () => {
 });
 
 test('Arquivo de exemplo do app é lido', () => {
-  const text = readFileSync(new URL('../sample_models/placa_porta_oficina.svg', import.meta.url), 'utf8');
+  const text = readFileSync(new URL('./smoke/fixtures/pasta-exemplo/placa_porta_oficina.svg', import.meta.url), 'utf8');
   assertSize(parseSVGSize(text), 120, 60);
 });

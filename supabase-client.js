@@ -3,28 +3,21 @@
  */
 
 import { createClient } from './vendor/supabase.js';
-import { getSupabaseConfig } from './supabase-config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-config.js';
 
 let supabaseInstance = null;
 
 /**
  * Inicializa ou retorna a instância ativa do cliente Supabase.
- * @param {boolean} forceRefresh 
- * @returns {Promise<any|null>} Instância do Supabase ou null se não configurado
+ * @returns {Promise<any|null>} Instância do Supabase ou null se não puder ser criada
  */
-export async function getSupabase(forceRefresh = false) {
-  if (supabaseInstance && !forceRefresh) {
+export async function getSupabase() {
+  if (supabaseInstance) {
     return supabaseInstance;
   }
 
-  const config = await getSupabaseConfig(forceRefresh);
-  if (!config.isConfigured) {
-    supabaseInstance = null;
-    return null;
-  }
-
   try {
-    supabaseInstance = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+    supabaseInstance = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -48,7 +41,7 @@ export async function getSupabase(forceRefresh = false) {
 export async function signInWithMagicLink(email) {
   const supabase = await getSupabase();
   if (!supabase) {
-    throw new Error('Supabase não configurado. Por favor, defina a URL e a Anon Key nas configurações ou no arquivo .env.');
+    throw new Error('Supabase não inicializado.');
   }
 
   const trimmedEmail = email ? email.trim().toLowerCase() : '';
@@ -56,16 +49,9 @@ export async function signInWithMagicLink(email) {
     throw new Error('Por favor, informe um endereço de e-mail válido.');
   }
 
-  const options = {
-    shouldCreateUser: true
-  };
-  if (typeof window !== 'undefined' && window.location && window.location.protocol && window.location.protocol.startsWith('http')) {
-    options.emailRedirectTo = `${window.location.origin}/auth/callback`;
-  }
-
   return await supabase.auth.signInWithOtp({
     email: trimmedEmail,
-    options
+    options: { shouldCreateUser: true }
   });
 }
 

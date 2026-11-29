@@ -3,7 +3,6 @@
  */
 
 import { 
-  getSupabase, 
   signInWithMagicLink, 
   signOut, 
   getCurrentSession, 
@@ -13,10 +12,6 @@ import {
   exchangeCodeForSession,
   setSessionTokens
 } from './supabase-client.js';
-import { 
-  getSupabaseConfig, 
-  saveSupabaseConfig 
-} from './supabase-config.js';
 
 // Usuário fictício do modo de teste (nunca existe no Supabase)
 const TEST_MODE_USER = Object.freeze({ id: 'vault3d-test-user', email: 'teste@vault3d.local' });
@@ -45,13 +40,6 @@ let authLinkError = null;
 let topbarUserWrap = null;
 let topbarUserEmail = null;
 let btnLogout = null;
-let configNoticeWrap = null;
-let btnOpenConfigModal = null;
-let configModal = null;
-let configUrlInput = null;
-let configKeyInput = null;
-let btnSaveConfig = null;
-let btnCloseConfigModal = null;
 let logoutConfirmModal = null;
 let logoutConfirmBackdrop = null;
 let btnCancelLogout = null;
@@ -229,14 +217,6 @@ async function handleLoginSubmit(e) {
   if (!isValidEmail(email)) {
     showError('Formato de e-mail inválido. Ex: seu.nome@email.com');
     if (emailInput) emailInput.focus();
-    return;
-  }
-
-  // Verificar se o Supabase está configurado
-  const config = await getSupabaseConfig();
-  if (!config.isConfigured) {
-    showError('O Supabase ainda não foi configurado. Configure a URL e Anon Key nas configurações.');
-    if (configNoticeWrap) configNoticeWrap.style.display = 'block';
     return;
   }
 
@@ -595,13 +575,6 @@ export async function initAuth(onAuthenticated) {
   topbarUserWrap = document.getElementById('topbarUserWrap');
   topbarUserEmail = document.getElementById('topbarUserEmail');
   btnLogout = document.getElementById('btnLogout');
-  configNoticeWrap = document.getElementById('authConfigNotice');
-  btnOpenConfigModal = document.getElementById('btnOpenConfigModal');
-  configModal = document.getElementById('authConfigModal');
-  configUrlInput = document.getElementById('inputSupabaseUrl');
-  configKeyInput = document.getElementById('inputSupabaseAnonKey');
-  btnSaveConfig = document.getElementById('btnSaveSupabaseConfig');
-  btnCloseConfigModal = document.getElementById('btnCloseConfigModal');
 
   // Eventos do formulário de login
   if (loginForm) {
@@ -682,13 +655,11 @@ export async function initAuth(onAuthenticated) {
     });
   }
 
-  // Ouvinte de Deep Links para login automático via Desktop (vault3d://)
-  if (typeof window !== 'undefined' && window.electronAPI?.onAuthDeepLink) {
-    window.electronAPI.onAuthDeepLink(async (deepLinkUrl) => {
-      console.log('Deep link de autenticação capturado pelo app desktop:', deepLinkUrl);
-      await handleExternalAuthUrl(deepLinkUrl);
-    });
-  }
+  // Ouvinte de Deep Links para login automático (vault3d://)
+  window.electronAPI.onAuthDeepLink(async (deepLinkUrl) => {
+    console.log('Deep link de autenticação capturado pelo app:', deepLinkUrl);
+    await handleExternalAuthUrl(deepLinkUrl);
+  });
 
   logoutConfirmModal = document.getElementById('logoutConfirmModal');
   logoutConfirmBackdrop = document.getElementById('logoutConfirmBackdrop');
@@ -722,58 +693,10 @@ export async function initAuth(onAuthenticated) {
     });
   }
 
-  // Modal e configuração do Supabase
-  if (btnOpenConfigModal && configModal) {
-    btnOpenConfigModal.addEventListener('click', async () => {
-      const config = await getSupabaseConfig();
-      if (configUrlInput) configUrlInput.value = config.supabaseUrl || '';
-      if (configKeyInput) configKeyInput.value = config.supabaseAnonKey || '';
-      configModal.style.display = 'flex';
-    });
-  }
-
-  if (btnCloseConfigModal && configModal) {
-    btnCloseConfigModal.addEventListener('click', () => {
-      configModal.style.display = 'none';
-    });
-  }
-
-  if (btnSaveConfig) {
-    btnSaveConfig.addEventListener('click', async () => {
-      const url = configUrlInput ? configUrlInput.value.trim() : '';
-      const key = configKeyInput ? configKeyInput.value.trim() : '';
-
-      if (!url || !key) {
-        if (typeof window.showToast === 'function') {
-          window.showToast('Por favor, preencha a URL e a Anon Key do Supabase.', 'warning');
-        } else {
-          alert('Por favor, preencha tanto a URL quanto a Anon Key do Supabase.');
-        }
-        return;
-      }
-
-      saveSupabaseConfig(url, key);
-      await getSupabase(true); // reinicializa cliente
-
-      if (configModal) configModal.style.display = 'none';
-      if (configNoticeWrap) configNoticeWrap.style.display = 'none';
-      clearMessages();
-      if (typeof window.showToast === 'function') {
-        window.showToast('Configurações do Supabase salvas com sucesso! ✅', 'success');
-      }
-    });
-  }
-
   // Modo de teste (teste de fumaça): um usuário fictício conta como logado, sem falar com o Supabase
   if (isTestMode()) {
     updateAuthUI({ user: TEST_MODE_USER });
     return;
-  }
-
-  // Verificar se credenciais do Supabase estão configuradas
-  const config = await getSupabaseConfig();
-  if (configNoticeWrap) {
-    configNoticeWrap.style.display = config.isConfigured ? 'none' : 'block';
   }
 
   // Verificar sessão inicial
@@ -795,7 +718,7 @@ export async function initAuth(onAuthenticated) {
  * Sinal somente leitura vindo do preload; no app instalado é sempre falso
  */
 export function isTestMode() {
-  return typeof window !== 'undefined' && window.electronAPI?.isTestMode === true;
+  return window.electronAPI.isTestMode === true;
 }
 
 /**

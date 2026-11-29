@@ -69,37 +69,6 @@
         </div>
       </div>
 
-      <!-- Aviso e botão de Configuração de Chaves Supabase (caso não configuradas) -->
-      <div class="auth-config-notice" id="authConfigNotice" style="display: none;">
-        <p>Credenciais do Supabase não detectadas no <code>.env</code>.</p>
-        <button type="button" class="btn-auth-config" id="btnOpenConfigModal">Configurar Chaves Supabase</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal auth-config-modal" id="authConfigModal" style="display: none;">
-    <div class="modal-backdrop" id="authConfigBackdrop"></div>
-    <div class="auth-config-card">
-      <div class="auth-config-header">
-        <div class="auth-config-header-text">
-          <h3>Configuração do Supabase</h3>
-          <p>Informe a URL do seu projeto e a chave anônima pública (anon key).</p>
-        </div>
-        <button class="auth-config-close" id="btnCloseConfigModal" type="button">&times;</button>
-      </div>
-      <div class="auth-config-body">
-        <div class="auth-config-field">
-          <label for="inputSupabaseUrl">Supabase Project URL (NEXT_PUBLIC_SUPABASE_URL)</label>
-          <input type="url" id="inputSupabaseUrl" class="auth-config-input" placeholder="https://xyzproject.supabase.co">
-        </div>
-        <div class="auth-config-field">
-          <label for="inputSupabaseAnonKey">Supabase Anon Key (NEXT_PUBLIC_SUPABASE_ANON_KEY)</label>
-          <input type="password" id="inputSupabaseAnonKey" class="auth-config-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
-        </div>
-      </div>
-      <div class="auth-config-footer">
-        <button class="auth-config-save" id="btnSaveSupabaseConfig" type="button">Salvar Credenciais</button>
-      </div>
     </div>
   </div>
 
@@ -132,7 +101,6 @@
           <span>Adicionar pasta</span>
         </button>
 
-        <input type="file" id="folderInputFallback" webkitdirectory directory multiple style="display: none;">
       </div>
 
       <!-- Menus e Filtros de Navegação -->
@@ -218,18 +186,8 @@
 
       </div>
 
-      <!-- Links fixos antes do rodapé: Indicações e Grupo do WhatsApp -->
+      <!-- Link fixo antes do rodapé: Grupo do WhatsApp -->
       <div class="sidebar-bottom-links">
-        <button class="sidebar-nav-item sidebar-nav-link sidebar-indicacoes-link" id="navIndicacoes" data-href="https://vault3d.com.br/indicacoes" type="button" title="Filamentos, bicos e acessórios indicados (abre no navegador)">
-          <span class="nav-icon indicacoes-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-          </span>
-          <span class="nav-label">Indicações</span>
-          <span class="nav-external" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"></path></svg>
-          </span>
-        </button>
-
         <button class="sidebar-nav-item sidebar-nav-link sidebar-whatsapp-link" id="navWhatsappGroup" data-href="https://chat.whatsapp.com/CrSSyEaIZtxCAoj107J29Z?s=cl&amp;p=a&amp;mlu=4&amp;ilr=4" type="button" title="Entrar no Grupo do WhatsApp do Vault3D (abre no navegador)">
           <span class="nav-icon whatsapp-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -302,7 +260,8 @@
       <!-- Conteúdo do Dashboard -->
       <main class="main-content">
 
-        <!-- Cabeçalho da página com ações -->
+        <!-- Cabeçalho da página e faixa de resumo: ficam no topo durante a rolagem -->
+        <div class="page-sticky" id="pageSticky">
         <div class="page-head">
           <div class="page-head-text">
             <h1 class="page-title" id="shellTitle">Todos os modelos</h1>
@@ -382,34 +341,37 @@
             </button>
           </div>
         </div>
+        <!-- Faixa de resumo da coleção -->
+        <section class="stats-strip" id="sidebarStatsWidget" aria-label="Resumo da coleção">
+          <div class="stats-cell">
+            <span class="stats-label" id="statsScopeLabel">Coleção</span>
+            <span class="stats-val" id="fileCountBadge">0 modelos</span>
+          </div>
+          <div class="stats-cell">
+            <span class="stats-label"><span class="format-dot stl"></span>Arquivos STL</span>
+            <span class="stats-val stats-badge stl" id="sidebarStlCountBadge">0.STL</span>
+          </div>
+          <div class="stats-cell">
+            <span class="stats-label"><span class="format-dot tmf"></span>Arquivos 3MF</span>
+            <span class="stats-val stats-badge tmf" id="sidebar3mfCountBadge">0.3MF</span>
+          </div>
+          <div class="stats-cell">
+            <span class="stats-label"><span class="format-dot svg"></span>Arquivos SVG</span>
+            <span class="stats-val stats-badge svg" id="sidebarSvgCountBadge">0.SVG</span>
+          </div>
+          <div class="stats-cell stats-cell-dup" id="statsDuplicatesCell">
+            <span class="stats-label"><span class="format-dot dup"></span>Duplicados</span>
+            <span class="stats-val-row">
+              <span class="stats-val" id="statsDuplicatesCount">0</span>
+              <button class="stats-review-link" id="btnStatsReviewDuplicates" type="button" title="Ver os arquivos duplicados" hidden>Revisar</button>
+            </span>
+          </div>
+        </section>
+        </div>
         
         <!-- Estado Vazio / Dropzone Inicial -->
         <div class="empty-state" id="dropZone">
           
-          <!-- Card de Reconexão de Pastas Salvas -->
-          <div class="saved-folders-reconnect-card" id="savedFoldersCard" style="display: none;">
-            <div class="reconnect-header">
-              <div class="reconnect-icon-wrap">⚡</div>
-              <div class="reconnect-info">
-                <h3 class="reconnect-title">Restaurar Biblioteca Salva</h3>
-                <p class="reconnect-subtitle">Você possui <strong id="savedFoldersCount">0</strong> pasta(s) salva(s) prontas para reconexão instantânea:</p>
-              </div>
-            </div>
-            <div class="saved-folders-preview-list" id="savedFoldersPreviewList"></div>
-            <div class="reconnect-actions">
-              <button id="btnReconnectAllFolders" class="btn btn-primary" title="Reconectar e carregar todas as pastas salvas" type="button">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
-                </svg>
-                <span>Reconectar Pastas Salvas</span>
-              </button>
-              <button id="btnClearSavedFolders" class="btn btn-secondary" title="Limpar histórico de pastas salvas" type="button">
-                Esquecer Pastas
-              </button>
-            </div>
-            <div class="reconnect-divider"><span>ou escolha uma nova pasta abaixo</span></div>
-          </div>
-
           <div class="empty-state-default" id="emptyStateDefault">
             <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
@@ -440,32 +402,6 @@
 
         <!-- Área de Conteúdo da Galeria -->
         <div id="galleryContainer" style="display: none;">
-          <!-- Faixa de resumo da coleção -->
-          <section class="stats-strip" id="sidebarStatsWidget" aria-label="Resumo da coleção">
-            <div class="stats-cell">
-              <span class="stats-label" id="statsScopeLabel">Coleção</span>
-              <span class="stats-val" id="fileCountBadge">0 modelos</span>
-            </div>
-            <div class="stats-cell">
-              <span class="stats-label"><span class="format-dot stl"></span>Arquivos STL</span>
-              <span class="stats-val stats-badge stl" id="sidebarStlCountBadge">0.STL</span>
-            </div>
-            <div class="stats-cell">
-              <span class="stats-label"><span class="format-dot tmf"></span>Arquivos 3MF</span>
-              <span class="stats-val stats-badge tmf" id="sidebar3mfCountBadge">0.3MF</span>
-            </div>
-            <div class="stats-cell">
-              <span class="stats-label"><span class="format-dot svg"></span>Arquivos SVG</span>
-              <span class="stats-val stats-badge svg" id="sidebarSvgCountBadge">0.SVG</span>
-            </div>
-            <div class="stats-cell stats-cell-dup" id="statsDuplicatesCell">
-              <span class="stats-label"><span class="format-dot dup"></span>Duplicados</span>
-              <span class="stats-val-row">
-                <span class="stats-val" id="statsDuplicatesCount">0</span>
-                <button class="stats-review-link" id="btnStatsReviewDuplicates" type="button" title="Ver os arquivos duplicados" hidden>Revisar</button>
-              </span>
-            </div>
-          </section>
           <!-- Seção Favoritos (exibida quando há itens favoritados) -->
           <section id="favoritesSection" class="gallery-section" style="display: none;">
             <div class="section-header">

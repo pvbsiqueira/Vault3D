@@ -985,121 +985,6 @@ body.dashboard-body {
   transform: scale(1.005);
 }
 
-/* Card de Reconexão de Pastas Salvas */
-.saved-folders-reconnect-card {
-  background: linear-gradient(135deg, rgba(17, 24, 39, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
-  border: 1px solid rgba(34, 211, 238, 0.4);
-  border-radius: var(--radius-lg);
-  padding: 1.75rem 2rem;
-  max-width: 600px;
-  margin: 0 auto 2rem;
-  text-align: left;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 25px rgba(34, 211, 238, 0.15);
-  backdrop-filter: blur(10px);
-}
-
-.reconnect-header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-}
-
-.reconnect-icon-wrap {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: rgba(34, 211, 238, 0.15);
-  border: 1px solid rgba(34, 211, 238, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  color: #67e8f9;
-  flex-shrink: 0;
-}
-
-.reconnect-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 0.2rem;
-}
-
-.reconnect-subtitle {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  line-height: 1.4;
-  margin: 0;
-}
-
-.saved-folders-preview-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-  max-height: 170px;
-  overflow-y: auto;
-  padding-right: 0.35rem;
-}
-
-.saved-folder-preview-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: rgba(11, 15, 25, 0.7);
-  border: 1px solid var(--border-color);
-  padding: 0.55rem 0.85rem;
-  border-radius: var(--radius-md);
-  font-size: 0.85rem;
-}
-
-.saved-folder-name {
-  font-weight: 600;
-  color: #38bdf8;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.saved-folder-meta {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.reconnect-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.reconnect-divider {
-  display: flex;
-  align-items: center;
-  text-align: center;
-  margin-top: 1.5rem;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.reconnect-divider::before,
-.reconnect-divider::after {
-  content: '';
-  flex: 1;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
-}
-
-.reconnect-divider span {
-  padding: 0 0.75rem;
-}
-
 .empty-icon {
   width: 72px;
   height: 72px;
@@ -1241,7 +1126,6 @@ body.dashboard-body {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
-
 .badge-sliced-card {
   position: absolute;
   top: 10px;
@@ -1321,8 +1205,6 @@ body.dashboard-body {
   font-weight: 800;
   box-shadow: 0 0 10px var(--accent-3mf-glow);
 }
-
-
 
 .card-body {
   padding: var(--space-1-5) var(--space-1) var(--space-0-5);
@@ -2660,81 +2542,6 @@ body.dashboard-body {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Campos e botões do modal de configuração do Supabase */
-.auth-config-close {
-  margin-left: auto;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  font-size: 1.5rem;
-  cursor: pointer;
-  line-height: 1;
-  transition: color 0.15s;
-}
-
-.auth-config-close:hover {
-  color: #fff;
-}
-
-.auth-config-field {
-  margin-bottom: var(--space-2);
-}
-
-.auth-config-field label {
-  display: block;
-  color: #cbd5e1;
-  font-size: 0.85rem;
-  font-weight: 600;
-  margin-bottom: var(--space-1);
-}
-
-.auth-config-input {
-  width: 100%;
-  height: var(--control-height-md);
-  background: #1e293b;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 0 var(--space-2);
-  color: #fff;
-  font-size: 0.95rem;
-  outline: none;
-  transition: var(--transition);
-}
-
-.auth-config-input:focus {
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.25);
-}
-
-.auth-config-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1-5);
-  padding: var(--space-2) var(--space-3);
-  background: rgba(15, 23, 42, 0.5);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.auth-config-save {
-  height: var(--control-height-md);
-  background: linear-gradient(135deg, #7c3aed, #4f46e5);
-  border: none;
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 600;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.35);
-}
-
-.auth-config-save:hover {
-  background: linear-gradient(135deg, #8b5cf6, #6366f1);
-  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.5);
-}
-
 /* ==========================================================================
    Autenticação & Magic Link (Supabase)
    ========================================================================== */
@@ -3160,85 +2967,6 @@ body.dashboard-body {
 
 .btn-auth-text:hover {
   color: #e2e8f0;
-}
-
-.auth-config-notice {
-  margin-top: 10px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  text-align: center;
-  font-size: 0.82rem;
-  color: #94a3b8;
-}
-
-.auth-config-notice p {
-  margin: 0 0 8px;
-}
-
-.auth-config-notice code {
-  background: rgba(0, 0, 0, 0.3);
-  padding: 2px 6px;
-  border-radius: 4px;
-  color: #cbd5e1;
-}
-
-.btn-auth-config {
-  background: transparent;
-  border: 1px dashed rgba(99, 102, 241, 0.4);
-  color: #818cf8;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-auth-config:hover {
-  background: rgba(99, 102, 241, 0.1);
-  border-color: #6366f1;
-}
-
-/* Modal de Configuração do Supabase */
-.auth-config-modal {
-  z-index: 100001;
-}
-
-.auth-config-card {
-  position: relative;
-  width: 90%;
-  max-width: 480px;
-  background: #111827;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
-  z-index: 2;
-}
-
-.auth-config-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-}
-
-.auth-config-header-text h3 {
-  margin: 0 0 var(--space-0-5);
-  font-size: 1.2rem;
-  color: #ffffff;
-}
-
-.auth-config-header-text p {
-  margin: 0;
-  font-size: 0.85rem;
-  color: #94a3b8;
-}
-
-.auth-config-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
 }
 
 /* Badge do Usuário e Logout na Topbar */
@@ -3756,5 +3484,4 @@ body.dashboard-body {
 .btn-update-close:hover {
   color: #ffffff;
 }
-
 

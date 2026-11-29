@@ -1,9 +1,7 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 // Expor API segura para a aplicação renderizada (app.js)
 contextBridge.exposeInMainWorld('electronAPI', {
-  isElectron: true,
-
   // Modo de teste (teste de fumaça): o processo principal só passa este argumento fora do app instalado.
   // O preload roda em sandbox e não pode carregar test-mode.js, por isso o texto se repete aqui.
   isTestMode: process.argv.includes('--vault3d-test-mode'),
@@ -11,11 +9,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Versão do aplicativo
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
 
-  // Resolução nativa de caminho no disco (dispensa servidor companion no Desktop)
-  resolveDiskPath: (folderName, relPath) => ipcRenderer.invoke('resolve-disk-path', { folderName, relPath }),
-
   // Varredura nativa completa de pasta no disco
   scanFolderDisk: (folderPathOrName) => ipcRenderer.invoke('scan-folder-disk', folderPathOrName),
+
+  // Caminho no disco de um arquivo ou pasta arrastados para a janela
+  getPathForFile: (file) => webUtils.getPathForFile(file),
 
   // Leitura nativa de arquivo no disco
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
