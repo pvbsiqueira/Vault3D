@@ -7,12 +7,12 @@ import JSZip from './vendor/jszip.js';
 import { parseSTL } from './stl-parser.js';
 import { initAuth, getAuthenticatedUser, isTestMode } from './auth.js';
 import { startUsageTracking } from './usage-tracker.js';
-import { openFoldersDB, getModelCacheKey, getCachedThumbnail, saveCachedThumbnail, clearThumbnailCache, pruneThumbnailCache, saveFolderToDB, removeFolderFromDB, clearAllFoldersFromDB, getAllFoldersFromDB } from './library-db.js';
-import { loadFavorites, saveFavorites, applyFavorites, addFileFavorite, removeFileFavorite, favoriteKeyOf } from './favorites.js';
+import { openFoldersDB, getModelCacheKey, getCachedThumbnail, saveCachedThumbnail, clearThumbnailCache, pruneThumbnailCache, renameFolderInThumbnailCache, saveFolderToDB, removeFolderFromDB, getAllFoldersFromDB } from './library-db.js';
+import { loadFavorites, saveFavorites, applyFavorites, addFileFavorite, removeFileFavorite, renameFolderFavorites, favoriteKeyOf } from './favorites.js';
 import { initWhatsNew } from './whats-new.js';
 import { initFilamentStock, renderFilamentPage, setFilamentSearch, filamentStatusHtml, hasSpools } from './filament-stock.js';
 import { initCalculator, showCalculator } from './calculator-page.js';
-import { initSlicerPicker, isSlicerChoiceSupported, slicerSplitHtml, openSlicerMenu, getDefaultSlicerName, getSlicerState, onSlicersChanged, getSlicerNames, getLastSlicer, setLastSlicer, slicerIconHtml, refreshSlicerSettings, pickSvgSlicerId } from './slicer-picker.js';
+import { initSlicerPicker, slicerSplitHtml, openSlicerMenu, getDefaultSlicerName, getSlicerState, onSlicersChanged, getSlicerNames, getLastSlicer, setLastSlicer, slicerIconHtml, refreshSlicerSettings, pickSvgSlicerId } from './slicer-picker.js';
 
 // Formatos de Modelo que o app lê das Pastas conectadas
 const MODEL_TYPES = ['stl', '3mf', 'svg'];
@@ -21,7 +21,8 @@ const isModelExt = (ext) => MODEL_TYPES.includes(ext);
 // Estado global da aplicação
 const state = {
   models: [],
-  folders: [], // Array de { id, name, handle, count }
+  folders: [], // Pastas conectadas: { id, name, count }
+  missingFolders: [], // Pastas salvas que não foram achadas no disco: { id, name, diskPath }
   activeFolderId: null, // ID da pasta conectada ativa para filtro ou null (todas)
   activeSubfolderPath: null, // Caminho relativo da subpasta ativa ou null (toda a pasta)
   collapsedFolders: new Set(), // Set com chaves de pastas/subpastas recolhidas
@@ -85,7 +86,6 @@ try {
 const appSidebar = document.getElementById('appSidebar');
 const btnSidebarToggle = document.getElementById('btnSidebarToggle');
 const btnSelectFolder = document.getElementById('btnSelectFolder');
-const folderInputFallback = document.getElementById('folderInputFallback');
 const navAllModels = document.getElementById('navAllModels');
 const navFavorites = document.getElementById('navFavorites');
 const navTrending = document.getElementById('navTrending');
@@ -143,12 +143,6 @@ const bottomPageSizeButtons = document.getElementById('bottomPageSizeButtons');
 // Elementos DOM da Galeria & Área Principal
 const dropZone = document.getElementById('dropZone');
 const btnEmptySelectFolder = document.getElementById('btnEmptySelectFolder');
-const btnLoadSample = document.getElementById('btnLoadSample');
-const savedFoldersCard = document.getElementById('savedFoldersCard');
-const savedFoldersCount = document.getElementById('savedFoldersCount');
-const savedFoldersPreviewList = document.getElementById('savedFoldersPreviewList');
-const btnReconnectAllFolders = document.getElementById('btnReconnectAllFolders');
-const btnClearSavedFolders = document.getElementById('btnClearSavedFolders');
 const galleryContainer = document.getElementById('galleryContainer');
 const trendingContainer = document.getElementById('trendingContainer');
 const trendingUnifiedGrid = document.getElementById('trendingUnifiedGrid');
@@ -233,8 +227,6 @@ const btnCancelSelection = document.getElementById('btnCancelSelection');
  * Configuração de atualizações automáticas em segundo plano para o app Desktop (Electron)
  */
 function setupDesktopUpdater() {
-  if (!window.electronAPI || typeof window.electronAPI.onUpdateStatus !== 'function') return;
-
   const banner = document.getElementById('desktopUpdateBanner');
   const updateText = document.getElementById('desktopUpdateText');
   const updateIcon = document.getElementById('desktopUpdateIcon');
@@ -249,7 +241,6 @@ function setupDesktopUpdater() {
 
   if (btnRestart) {
     btnRestart.addEventListener('click', () => {
-      if (!window.electronAPI.restartAndInstallUpdate) return;
       showUpdateInstallingOverlay();
       // Dá tempo do aviso aparecer antes do app fechar para instalar em segundo plano
       setTimeout(() => window.electronAPI.restartAndInstallUpdate(), 1200);
@@ -296,13 +287,13 @@ function showUpdateInstallingOverlay() {
 
 // Inicialização de Eventos
 function init() {
-  // Monitorar atualizações automáticas no modo Desktop
+  // Monitorar atualizações automáticas
   setupDesktopUpdater();
 
-  // Exclusão de arquivos (Lixeira do Windows) no modo Desktop
+  // Exclusão de arquivos (Lixeira do Windows)
   setupTrashFeature();
 
-  // Mover arquivos entre as pastas conectadas no modo Desktop
+  // Mover arquivos entre as pastas conectadas
   setupMoveFeature();
 
   // Edição de nome e foto de capa dos arquivos
@@ -310,8 +301,6 @@ function init() {
 
   if (btnSelectFolder) btnSelectFolder.addEventListener('click', handleChooseFolder);
   if (btnEmptySelectFolder) btnEmptySelectFolder.addEventListener('click', handleChooseFolder);
-  if (folderInputFallback) folderInputFallback.addEventListener('change', handleFallbackFileSelect);
-  if (btnLoadSample) btnLoadSample.addEventListener('click', loadSampleModels);
   if (btnRefreshFolders) {
     btnRefreshFolders.addEventListener('click', () => {
       refreshConnectedFolders();
@@ -334,7 +323,7 @@ function init() {
       if (state.activeSection === 'trending') {
         e.preventDefault();
         loadAndRenderTrending(true);
-      } else if (state.folders.length > 0) {
+      } else if (state.folders.length > 0 || state.missingFolders.length > 0) {
         e.preventDefault();
         refreshConnectedFolders();
       }
@@ -347,17 +336,6 @@ function init() {
     navBtn.addEventListener('click', () => {
       const section = navBtn.dataset.section || 'all';
       setNavSection(section);
-    });
-  });
-
-  // Links externos de plataforma dentro da seção Em Alta
-  document.querySelectorAll('.trending-platform-ext-link').forEach(link => {
-    link.addEventListener('click', (e) => {
-      const href = link.getAttribute('href');
-      if (href && window.electronAPI && typeof window.electronAPI.openExternalUrl === 'function') {
-        e.preventDefault();
-        window.electronAPI.openExternalUrl(href);
-      }
     });
   });
 
@@ -459,7 +437,7 @@ function init() {
   // Modal Controls
   modalCloseBtn.addEventListener('click', closeViewerModal);
   if (btnModalOpenSlicer) {
-    // Rótulo do botão principal conforme o ambiente (desktop abre no fatiador; web copia o caminho)
+    // Rótulo do botão principal: o fatiador em que o arquivo vai abrir
     const footerCfg = getSlicerButtonConfig();
     btnModalOpenSlicer.title = footerCfg.title;
     btnModalOpenSlicer.innerHTML = `${footerCfg.icon}<span>${escapeHtml(footerCfg.text)}</span>`;
@@ -474,23 +452,19 @@ function init() {
     });
 
     // Setinha ao lado do botão para abrir em outro fatiador
-    if (isSlicerChoiceSupported()) {
-      const split = document.createElement('div');
-      split.className = 'slicer-split slicer-split-modal';
-      btnModalOpenSlicer.parentNode.insertBefore(split, btnModalOpenSlicer);
-      split.appendChild(btnModalOpenSlicer);
-      split.insertAdjacentHTML('beforeend', `<button class="btn-slicer-caret" type="button" title="Abrir em outro fatiador" aria-label="Abrir em outro fatiador" aria-haspopup="menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>`);
-      wireSlicerCaret(split.querySelector('.btn-slicer-caret'), getModalSlicerTarget, btnModalOpenSlicer);
-    }
+    const split = document.createElement('div');
+    split.className = 'slicer-split slicer-split-modal';
+    btnModalOpenSlicer.parentNode.insertBefore(split, btnModalOpenSlicer);
+    split.appendChild(btnModalOpenSlicer);
+    split.insertAdjacentHTML('beforeend', `<button class="btn-slicer-caret" type="button" title="Abrir em outro fatiador" aria-label="Abrir em outro fatiador" aria-haspopup="menu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></button>`);
+    wireSlicerCaret(split.querySelector('.btn-slicer-caret'), getModalSlicerTarget, btnModalOpenSlicer);
   }
   initSlicerPicker();
   initFilamentStock({
     container: filamentsContainer,
     navBadge: document.getElementById('sidebarFilamentsCountBadge'),
-    openExternal: (url) => {
-      if (window.electronAPI && typeof window.electronAPI.openExternalUrl === 'function') window.electronAPI.openExternalUrl(url);
-      else window.open(url, '_blank', 'noopener');
-    }
+    // O processo principal abre os links no navegador padrão do Windows
+    openExternal: (url) => window.open(url, '_blank', 'noopener')
   });
   initCalculator({ container: calculatorContainer });
   // "Configurar fatiadores…" no menu da setinha abre a página Configurações
@@ -606,18 +580,6 @@ function init() {
     });
   }
 
-  // Botões de reconexão de pastas salvas do IndexedDB
-  if (btnReconnectAllFolders) {
-    btnReconnectAllFolders.addEventListener('click', reconnectAllSavedFolders);
-  }
-  if (btnClearSavedFolders) {
-    btnClearSavedFolders.addEventListener('click', async () => {
-      await clearAllFoldersFromDB();
-      if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-      showToast('Histórico de pastas salvas limpo com sucesso.');
-    });
-  }
-
   // Copiar caminho completo do arquivo ao clicar no botão ou no título
   if (btnCopyModalPath) {
     btnCopyModalPath.addEventListener('click', (e) => {
@@ -628,9 +590,7 @@ function init() {
 
   // Abrir no Fatiador diretamente a partir do Modal 3D
   if (btnOpenModalSlicer) {
-    if (window.electronAPI && window.electronAPI.isElectron) {
-      btnOpenModalSlicer.style.display = 'inline-flex';
-    }
+    btnOpenModalSlicer.style.display = 'inline-flex';
     btnOpenModalSlicer.addEventListener('click', (e) => {
       e.stopPropagation();
       const currentModel = state.activeModel;
@@ -644,7 +604,7 @@ function init() {
   // Inicializar Autenticação com Supabase / Magic Link
   initAuth((user) => {
     // Restaurar biblioteca salva apenas quando usuário estiver autenticado
-    checkAndRestoreSavedFolders();
+    restoreSavedFolders();
 
     // No modo de teste (teste de fumaça) nada fala com a internet ao abrir
     if (!isTestMode()) {
@@ -662,6 +622,7 @@ function init() {
   window.addEventListener('app:reset-library', () => {
     state.models = [];
     state.folders = [];
+    state.missingFolders = [];
     state.currentPage = 1;
     state.activeSection = 'all';
     if (trendingContainer) trendingContainer.style.display = 'none';
@@ -809,136 +770,65 @@ function setNavSection(section) {
 }
 
 /**
- * Ponto de entrada ao clicar em "Adicionar Pasta"
- * Abre diretamente o seletor nativo de pasta do Windows
+ * "Adicionar pasta": abre o seletor de pasta do Windows
  */
 async function handleChooseFolder() {
-  proceedWithDirectoryPicker();
+  try {
+    const res = await window.electronAPI.selectFolderDialog();
+    if (!res.canceled && res.folderPath) await connectFolder(res.folderPath);
+  } catch (err) {
+    console.warn('Erro ao selecionar a pasta:', err);
+    showToast('Não foi possível abrir o seletor de pasta.', 'error');
+  }
+}
+
+const isSameFolderName = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+
+function hasConnectedFolder(name) {
+  return state.folders.some(f => isSameFolderName(f.name, name));
+}
+
+/** Arquivos devolvidos pela varredura do disco, prontos para entrar na Biblioteca */
+function toLibraryFiles(scan) {
+  return scan.files.map(item => ({
+    file: createDesktopFileProxy(item.fullDiskPath, item.name, item.size, item.lastModified),
+    name: item.name,
+    size: item.size,
+    lastModified: item.lastModified,
+    type: item.type,
+    path: item.path,
+    fullDiskPath: item.fullDiskPath
+  }));
 }
 
 /**
- * Executa a seleção da pasta no navegador
+ * Conecta uma pasta do disco, escolhida no seletor ou arrastada para a janela.
+ * Devolve false quando o caminho não é uma pasta.
  */
-async function proceedWithDirectoryPicker() {
-  if (window.electronAPI && typeof window.electronAPI.selectFolderDialog === 'function') {
-    try {
-      const res = await window.electronAPI.selectFolderDialog();
-      if (!res.canceled && res.folderPath) {
-        if (state.folders.some(f => f.name.toLowerCase() === res.folderName.toLowerCase())) {
-          showToast(`A pasta "${res.folderName}" já está na biblioteca.`, 'warning');
-          return;
-        }
-        const scanRes = await window.electronAPI.scanFolderDisk(res.folderPath);
-        if (scanRes && scanRes.success && scanRes.files && scanRes.files.length > 0) {
-          const files = scanRes.files.map(item => ({
-            file: createDesktopFileProxy(item.fullDiskPath, item.name, item.size, item.lastModified),
-            name: item.name,
-            size: item.size,
-            lastModified: item.lastModified,
-            type: item.type,
-            path: item.path,
-            fullDiskPath: item.fullDiskPath,
-            fullFolderDirectory: scanRes.folderPath + '\\',
-            handle: null,
-            parentHandle: null
-          }));
-          state.folderDiskPaths[res.folderName] = res.folderPath;
-          saveFolderDiskPaths();
-          await addFilesToLibrary(files, res.folderName, null, true);
-        } else {
-          showToast(`Nenhum arquivo (.STL, .3MF ou .SVG) foi encontrado em "${res.folderName}".`, 'warning');
-        }
-      }
-      return;
-    } catch (e) {
-      console.warn('Erro ao selecionar pasta via diálogo nativo:', e);
-    }
+async function connectFolder(folderPath) {
+  const scan = await window.electronAPI.scanFolderDisk(folderPath);
+  if (!scan.success) {
+    if (scan.notFolder) return false;
+    showToast(`Não foi possível ler a pasta: ${scan.message}`, 'error');
+    return true;
   }
-
-  if ('showDirectoryPicker' in window) {
-    try {
-      const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
-      if (state.folders.some(f => f.name.toLowerCase() === dirHandle.name.toLowerCase())) {
-        showToast(`A pasta "${dirHandle.name}" já está na biblioteca.`, 'warning');
-        return;
-      }
-      const files = await scanDirectoryHandle(dirHandle);
-      addFilesToLibrary(files, dirHandle.name, dirHandle);
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        console.warn('Erro ao abrir pasta com showDirectoryPicker, tentando fallback:', err);
-        folderInputFallback.click();
-      }
-    }
-  } else {
-    folderInputFallback.click();
+  if (hasConnectedFolder(scan.folderName)) {
+    showToast(`A pasta "${scan.folderName}" já está na biblioteca.`, 'warning');
+    return true;
   }
+  if (scan.files.length === 0) {
+    showToast(`Nenhum arquivo (.STL, .3MF ou .SVG) foi encontrado em "${scan.folderName}".`, 'warning');
+    return true;
+  }
+  state.folderDiskPaths[scan.folderName] = scan.folderPath;
+  saveFolderDiskPaths();
+  await addFilesToLibrary(toLibraryFiles(scan), scan.folderName);
+  showToast(`Pasta "${scan.folderName}" adicionada com ${scan.files.length} modelo(s)!`, 'success');
+  return true;
 }
 
 /**
- * Varre recursivamente diretórios com a File System Access API
- */
-async function scanDirectoryHandle(dirHandle, path = '') {
-  let results = [];
-  for await (const entry of dirHandle.values()) {
-    if (entry.kind === 'file') {
-      const ext = entry.name.split('.').pop().toLowerCase();
-      if (isModelExt(ext)) {
-        const file = await entry.getFile();
-        results.push({
-          file,
-          name: entry.name,
-          size: file.size,
-          lastModified: file.lastModified || Date.now(),
-          type: ext,
-          path: path ? `${path}/${entry.name}` : entry.name,
-          handle: entry,
-          parentHandle: dirHandle
-        });
-      }
-    } else if (entry.kind === 'directory') {
-      try {
-        const subFiles = await scanDirectoryHandle(entry, path ? `${path}/${entry.name}` : entry.name);
-        results = results.concat(subFiles);
-      } catch (e) {
-        console.warn('Não foi possível ler subpasta:', entry.name, e);
-      }
-    }
-  }
-  return results;
-}
-
-/**
- * Trata seleção via input fallback (webkitdirectory)
- */
-function handleFallbackFileSelect(e) {
-  const fileList = Array.from(e.target.files);
-  const validFiles = fileList
-    .filter(file => {
-      const ext = file.name.split('.').pop().toLowerCase();
-      return isModelExt(ext);
-    })
-    .map(file => ({
-      file,
-      name: file.name,
-      size: file.size,
-      lastModified: file.lastModified || Date.now(),
-      type: file.name.split('.').pop().toLowerCase(),
-      path: file.webkitRelativePath || file.name
-    }));
-
-  const rootName = fileList[0]?.webkitRelativePath?.split('/')[0] || 'Pasta Selecionada';
-  if (state.folders.some(f => f.name === rootName)) {
-    showToast(`A pasta "${rootName}" já está na biblioteca.`, 'warning');
-    e.target.value = '';
-    return;
-  }
-  addFilesToLibrary(validFiles, rootName);
-  e.target.value = '';
-}
-
-/**
- * Configura suporte a arrastar e soltar pastas
+ * Arrastar uma pasta do Windows para a janela conecta a pasta pelo caminho dela no disco
  */
 function setupDragAndDrop() {
   ['dragenter', 'dragover'].forEach(name => {
@@ -958,126 +848,26 @@ function setupDragAndDrop() {
   });
 
   window.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    if (moveDrag) return;
-    const items = e.dataTransfer.items;
-    if (!items || items.length === 0) return;
+    if (moveDrag || !e.dataTransfer) return;
+    // Os caminhos são lidos antes de qualquer espera: depois do evento a lista fica vazia
+    const paths = Array.from(e.dataTransfer.files)
+      .map(file => window.electronAPI.getPathForFile(file))
+      .filter(Boolean);
+    if (paths.length === 0) return;
 
-    const files = [];
-    let rootName = 'Arquivos Arrastados';
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.getAsFileSystemHandle) {
-        const handle = await item.getAsFileSystemHandle();
-        if (handle.kind === 'directory') {
-          rootName = handle.name;
-          const scanned = await scanDirectoryHandle(handle);
-          files.push(...scanned);
-        } else if (handle.kind === 'file') {
-          const ext = handle.name.split('.').pop().toLowerCase();
-          if (isModelExt(ext)) {
-            const f = await handle.getFile();
-            files.push({
-              file: f,
-              name: handle.name,
-              size: f.size,
-              lastModified: f.lastModified || Date.now(),
-              type: ext,
-              path: handle.name,
-              handle
-            });
-          }
-        }
-      } else {
-        const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
-        if (entry) {
-          rootName = entry.name;
-          await scanWebkitEntry(entry, files);
-        }
+    let folders = 0;
+    for (const droppedPath of paths) {
+      try {
+        if (await connectFolder(droppedPath)) folders++;
+      } catch (err) {
+        console.warn('Erro ao adicionar a pasta arrastada:', droppedPath, err);
+        showToast('Não foi possível adicionar a pasta arrastada.', 'error');
       }
     }
-
-    if (files.length > 0) {
-      if (state.folders.some(f => f.name === rootName)) {
-        showToast(`A pasta "${rootName}" já está na biblioteca.`, 'warning');
-        return;
-      }
-      addFilesToLibrary(files, rootName);
+    if (folders === 0) {
+      showToast('Arraste a pasta inteira: arquivos soltos não entram na biblioteca.', 'warning');
     }
   });
-}
-
-async function scanWebkitEntry(entry, results, path = '') {
-  if (entry.isFile) {
-    const ext = entry.name.split('.').pop().toLowerCase();
-    if (isModelExt(ext)) {
-      const file = await new Promise(resolve => entry.file(resolve));
-      results.push({
-        file,
-        name: entry.name,
-        size: file.size,
-        lastModified: file.lastModified || Date.now(),
-        type: ext,
-        path: path ? `${path}/${entry.name}` : entry.name
-      });
-    }
-  } else if (entry.isDirectory) {
-    const reader = entry.createReader();
-    const entries = await new Promise(resolve => reader.readEntries(resolve));
-    for (const sub of entries) {
-      await scanWebkitEntry(sub, results, path ? `${path}/${entry.name}` : entry.name);
-    }
-  }
-}
-
-/**
- * Carrega os modelos de exemplo incluídos para teste imediato
- */
-async function loadSampleModels(persistToDB = true) {
-  if (btnLoadSample) {
-    btnLoadSample.disabled = true;
-    btnLoadSample.textContent = 'Carregando exemplos...';
-  }
-
-  try {
-    const sampleBaseTime = Date.now() - 3600000;
-    const samples = [
-      { name: 'cubo_calibracao_20mm.stl', url: './sample_models/cubo_calibracao_20mm.stl', type: 'stl', lastModified: sampleBaseTime },
-      { name: 'piramide_teste.stl', url: './sample_models/piramide_teste.stl', type: 'stl', lastModified: sampleBaseTime - 60000 },
-      { name: 'caixa_organizadora_fatiada.3mf', url: './sample_models/caixa_organizadora_fatiada.3mf', type: '3mf', lastModified: sampleBaseTime - 120000 },
-      { name: 'placa_porta_oficina.svg', url: './sample_models/placa_porta_oficina.svg', type: 'svg', lastModified: sampleBaseTime - 180000 }
-    ];
-
-    const loadedFiles = [];
-    for (const sample of samples) {
-      const res = await fetch(sample.url);
-      const blob = await res.blob();
-      const file = new File([blob], sample.name);
-      loadedFiles.push({
-        file,
-        name: sample.name,
-        size: blob.size,
-        lastModified: sample.lastModified,
-        type: sample.type,
-        path: sample.name
-      });
-    }
-
-    const sampleFolderName = 'Modelos de Exemplo (sample_models)';
-    if (state.folders.some(f => f.name === sampleFolderName)) {
-      showToast(`A pasta de exemplos já está na biblioteca.`, 'info');
-      return;
-    }
-    await addFilesToLibrary(loadedFiles, sampleFolderName, null, persistToDB, 'sample-models');
-  } catch (err) {
-    alert('Erro ao carregar arquivos de exemplo: ' + err.message);
-  } finally {
-    if (btnLoadSample) {
-      btnLoadSample.disabled = false;
-      btnLoadSample.innerHTML = '✨ Testar com Modelos de Exemplo';
-    }
-  }
 }
 
 /**
@@ -1346,26 +1136,19 @@ function scheduleThumbnailCachePrune() {
 }
 
 /**
- * Cria um objeto compatível com a interface Web File para arquivos no modo Desktop (Electron)
- * Permite leitura sob demanda (lazy) sem carregar gigabytes de arquivos na memória RAM.
+ * Arquivo do disco com a mesma interface de um File, lido sob demanda pelo processo principal
+ * (sem carregar gigabytes de arquivos na memória).
  */
 function createDesktopFileProxy(fullDiskPath, name, size, lastModified) {
+  // O IPC entrega um Buffer: copia só o trecho dele para um ArrayBuffer próprio
+  const toArrayBuffer = raw => raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
   return {
     name,
     size: size || 0,
     lastModified: lastModified || Date.now(),
     fullDiskPath,
     async arrayBuffer() {
-      if (window.electronAPI && typeof window.electronAPI.readFile === 'function') {
-        const raw = await window.electronAPI.readFile(fullDiskPath);
-        if (raw instanceof ArrayBuffer) return raw;
-        if (raw && raw.buffer instanceof ArrayBuffer) {
-          return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-        }
-        return raw;
-      }
-      const res = await fetch('file:///' + fullDiskPath.replace(/\\/g, '/'));
-      return await res.arrayBuffer();
+      return toArrayBuffer(await window.electronAPI.readFile(fullDiskPath));
     },
     slice(start = 0, end = size) {
       const targetStart = Math.max(0, start);
@@ -1374,22 +1157,9 @@ function createDesktopFileProxy(fullDiskPath, name, size, lastModified) {
       return {
         size: chunkLength,
         async arrayBuffer() {
-          if (window.electronAPI && typeof window.electronAPI.readFileChunk === 'function') {
-            const raw = await window.electronAPI.readFileChunk(fullDiskPath, targetStart, chunkLength);
-            if (raw instanceof ArrayBuffer) return raw;
-            if (raw && raw.buffer instanceof ArrayBuffer) {
-              return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-            }
-            return raw;
-          }
-          const fullBuf = await this.arrayBuffer();
-          return fullBuf.slice(targetStart, targetEnd);
+          return toArrayBuffer(await window.electronAPI.readFileChunk(fullDiskPath, targetStart, chunkLength));
         }
       };
-    },
-    async getBlob() {
-      const buf = await this.arrayBuffer();
-      return new Blob([buf], { type: 'application/octet-stream' });
     }
   };
 }
@@ -1397,256 +1167,114 @@ function createDesktopFileProxy(fullDiskPath, name, size, lastModified) {
 let isRestoringSavedFolders = false;
 
 /**
- * Verifica no IndexedDB se há pastas salvas de sessões anteriores
- * e tenta restaurá-las automaticamente ou exibe o card de reconexão.
+ * Ao abrir o app, conecta de novo as pastas salvas. A que não for achada no disco fica
+ * na barra lateral como "não encontrada", para o usuário localizar ou remover.
  */
-async function checkAndRestoreSavedFolders() {
+async function restoreSavedFolders() {
   if (isRestoringSavedFolders) return;
   isRestoringSavedFolders = true;
 
   try {
-    const savedFolders = await getAllFoldersFromDB();
-    if (!savedFolders || savedFolders.length === 0) {
-      if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-      return;
-    }
-
-    const isElectron = !!(window.electronAPI && window.electronAPI.isElectron);
-
-    // Filtrar pastas válidas (no desktop, suporta handle OU caminho no disco)
-    const validSaved = savedFolders.filter(f => 
-      f.isSample || 
-      (f.handle && typeof f.handle.queryPermission === 'function') ||
-      (isElectron && (f.diskPath || state.folderDiskPaths?.[f.name] || f.name))
-    );
-    if (validSaved.length === 0) {
-      if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-      return;
-    }
-
-    // Se todas as pastas salvas já estão na memória e os modelos já foram carregados, não duplicar!
-    const allAlreadyLoaded = validSaved.every(f => 
-      state.folders.some(sf => sf.id === f.id || (sf.name && sf.name.toLowerCase() === f.name.toLowerCase()))
-    );
-    if (allAlreadyLoaded && state.models.length > 0) {
-      if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-      return;
-    }
-
-    // 1. MODO DESKTOP (ELECTRON): Restauração nativa direta e silenciosa!
-    // Sem prompts de permissão, abrindo a biblioteca instantaneamente ao iniciar o app.
-    if (isElectron) {
-      let restoredCount = 0;
-      for (const f of validSaved) {
-        if (state.folders.some(sf => sf.id === f.id || (sf.name && sf.name.toLowerCase() === f.name.toLowerCase()))) {
-          continue;
-        }
-
-        if (f.isSample) {
-          await loadSampleModels(false);
-          restoredCount++;
-          continue;
-        }
-
-        const diskPathCandidate = f.diskPath || state.folderDiskPaths?.[f.name] || f.name;
-        try {
-          const scanRes = await window.electronAPI.scanFolderDisk(diskPathCandidate);
-          if (scanRes && scanRes.success && scanRes.files && scanRes.files.length > 0) {
-            const files = scanRes.files.map(item => ({
-              file: createDesktopFileProxy(item.fullDiskPath, item.name, item.size, item.lastModified),
-              name: item.name,
-              size: item.size,
-              lastModified: item.lastModified,
-              type: item.type,
-              path: item.path,
-              fullDiskPath: item.fullDiskPath,
-              fullFolderDirectory: scanRes.folderPath + '\\',
-              handle: f.handle || null,
-              parentHandle: null
-            }));
-
-            state.folderDiskPaths[f.name] = scanRes.folderPath;
-            saveFolderDiskPaths();
-
-            await addFilesToLibrary(files, f.name, f.handle, false, f.id);
-            restoredCount++;
-          }
-        } catch (err) {
-          console.warn('Falha na restauração nativa da pasta salva:', f.name, err);
-        }
-      }
-
-      if (restoredCount > 0 || state.folders.length > 0) {
-        if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-        showToast(`Biblioteca restaurada com ${state.folders.length} pasta(s) salva(s)! 📂`, 'success');
-        scheduleThumbnailCachePrune();
-        return;
+    const missing = [];
+    let restored = 0;
+    for (const saved of await getAllFoldersFromDB()) {
+      if (hasConnectedFolder(saved.name)) continue;
+      // Os antigos Modelos de Exemplo não são uma pasta do disco: o registro sai
+      if (saved.isSample) {
+        await removeFolderFromDB(saved.id);
+      } else if (await restoreFolder(saved)) {
+        restored++;
+      } else {
+        missing.push(saved);
       }
     }
+    state.missingFolders = missing;
+    renderFolderChips();
 
-    // 2. MODO WEB (File System Access API): Verificar se permissão já está concedida
-    let allGranted = true;
-    for (const f of validSaved) {
-      if (!f.isSample && f.handle) {
-        try {
-          const perm = await f.handle.queryPermission({ mode: 'read' });
-          if (perm !== 'granted') {
-            allGranted = false;
-          }
-        } catch (_) {
-          allGranted = false;
-        }
-      }
+    if (restored > 0) {
+      showToast(`Biblioteca restaurada com ${state.folders.length} pasta(s) salva(s)! 📂`, 'success');
+      scheduleThumbnailCachePrune();
     }
-
-    // Se todas já tiverem permissão concedida
-    if (allGranted) {
-      for (const f of validSaved) {
-        // Pular se a pasta já estiver carregada no estado
-        if (state.folders.some(sf => sf.id === f.id || (sf.name && sf.name.toLowerCase() === f.name.toLowerCase()))) {
-          continue;
-        }
-
-        if (f.isSample) {
-          await loadSampleModels(false);
-        } else if (f.handle) {
-          try {
-            const files = await scanDirectoryHandle(f.handle);
-            await addFilesToLibrary(files, f.name, f.handle, false, f.id);
-          } catch (err) {
-            console.warn('Erro ao restaurar pasta salva:', f.name, err);
-          }
-        }
-      }
-      if (state.folders.length > 0) {
-        if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-        showToast(`Biblioteca restaurada com ${state.folders.length} pasta(s) salva(s)! 📂`, 'success');
-        return;
-      }
+    if (missing.length > 0) {
+      showToast(
+        missing.length === 1
+          ? `A pasta "${missing[0].name}" não foi encontrada. Veja na barra lateral.`
+          : `${missing.length} pastas salvas não foram encontradas. Veja na barra lateral.`,
+        'warning'
+      );
     }
-
-    // Se precisar de gesto do usuário para solicitar permissão, exibe o card de reconexão
-    renderSavedFoldersCard(validSaved);
   } finally {
     isRestoringSavedFolders = false;
   }
 }
 
-function renderSavedFoldersCard(savedFolders) {
-  if (!savedFoldersCard) return;
-  savedFoldersCard.style.display = 'block';
-  if (savedFoldersCount) savedFoldersCount.textContent = savedFolders.length;
-
-  if (savedFoldersPreviewList) {
-    savedFoldersPreviewList.innerHTML = '';
-    savedFolders.forEach(f => {
-      const item = document.createElement('div');
-      item.className = 'saved-folder-preview-item';
-      item.innerHTML = `
-        <span class="saved-folder-name">
-          <span>📁</span>
-          <span>${escapeHtml(f.name)}</span>
-        </span>
-        <span class="saved-folder-meta">${f.count ? `~${f.count} modelos` : 'Pasta local'}</span>
-      `;
-      savedFoldersPreviewList.appendChild(item);
+/** Conecta uma pasta salva. Devolve false quando ela não é achada no disco. */
+async function restoreFolder(saved) {
+  // Registros antigos podem estar sem o caminho: vale o guardado à parte ou o nome da pasta
+  const candidate = saved.diskPath || state.folderDiskPaths[saved.name] || saved.name;
+  try {
+    const scan = await window.electronAPI.scanFolderDisk(candidate);
+    if (!scan.success) return false;
+    state.folderDiskPaths[saved.name] = scan.folderPath;
+    saveFolderDiskPaths();
+    await addFilesToLibrary(toLibraryFiles(scan), saved.name, {
+      folderId: saved.id,
+      persist: saved.diskPath !== scan.folderPath
     });
+    return true;
+  } catch (err) {
+    console.warn('Falha ao restaurar a pasta salva:', saved.name, err);
+    return false;
   }
 }
 
-async function reconnectAllSavedFolders() {
-  const savedFolders = await getAllFoldersFromDB();
-  if (!savedFolders || savedFolders.length === 0) return;
+/**
+ * Pasta não encontrada: o usuário aponta onde ela está agora. Se o nome mudou,
+ * os favoritos e as capas acompanham o nome novo.
+ */
+async function locateMissingFolder(missing) {
+  const res = await window.electronAPI.selectFolderDialog();
+  if (res.canceled || !res.folderPath) return;
 
-  btnReconnectAllFolders.disabled = true;
-  btnReconnectAllFolders.innerHTML = '<span>Reconectando...</span>';
-
-  let reconnectedCount = 0;
-
-  for (const f of savedFolders) {
-    // Pular se já estiver conectada
-    if (state.folders.some(sf => sf.id === f.id || (sf.name && sf.name.toLowerCase() === f.name.toLowerCase()))) {
-      continue;
-    }
-    if (f.isSample) {
-      await loadSampleModels(false);
-      reconnectedCount++;
-      continue;
-    }
-
-    // No desktop, tenta primeiro via varredura nativa do disco
-    if (window.electronAPI && typeof window.electronAPI.scanFolderDisk === 'function') {
-      try {
-        const diskPathCandidate = f.diskPath || state.folderDiskPaths?.[f.name] || f.name;
-        const scanRes = await window.electronAPI.scanFolderDisk(diskPathCandidate);
-        if (scanRes && scanRes.success && scanRes.files && scanRes.files.length > 0) {
-          const files = scanRes.files.map(item => ({
-            file: createDesktopFileProxy(item.fullDiskPath, item.name, item.size, item.lastModified),
-            name: item.name,
-            size: item.size,
-            lastModified: item.lastModified,
-            type: item.type,
-            path: item.path,
-            fullDiskPath: item.fullDiskPath,
-            fullFolderDirectory: scanRes.folderPath + '\\',
-            handle: f.handle || null,
-            parentHandle: null
-          }));
-          state.folderDiskPaths[f.name] = scanRes.folderPath;
-          saveFolderDiskPaths();
-          await addFilesToLibrary(files, f.name, f.handle, false, f.id);
-          reconnectedCount++;
-          continue;
-        }
-      } catch (errN) {
-        console.warn('Falha na reconexão nativa:', f.name, errN);
-      }
-    }
-
-    // Fallback Web com File System Access Handle
-    if (f.handle) {
-      try {
-        let perm = await f.handle.queryPermission({ mode: 'read' });
-        if (perm !== 'granted') {
-          perm = await f.handle.requestPermission({ mode: 'read' });
-        }
-        if (perm === 'granted') {
-          const files = await scanDirectoryHandle(f.handle);
-          await addFilesToLibrary(files, f.name, f.handle, false, f.id);
-          reconnectedCount++;
-        } else {
-          showToast(`Permissão não concedida para "${f.name}".`, 'warning');
-        }
-      } catch (err) {
-        console.warn('Erro ao reconectar pasta:', f.name, err);
-        showToast(`Não foi possível abrir "${f.name}": ${err.message}`, 'error');
-      }
-    }
+  const scan = await window.electronAPI.scanFolderDisk(res.folderPath);
+  if (!scan.success) {
+    showToast(`Não foi possível ler a pasta: ${scan.message}`, 'error');
+    return;
+  }
+  if (hasConnectedFolder(scan.folderName)) {
+    showToast(`A pasta "${scan.folderName}" já está na biblioteca.`, 'warning');
+    return;
+  }
+  if (scan.files.length === 0) {
+    showToast(`Nenhum arquivo (.STL, .3MF ou .SVG) foi encontrado em "${scan.folderName}".`, 'warning');
+    return;
   }
 
-  btnReconnectAllFolders.disabled = false;
-  btnReconnectAllFolders.innerHTML = `
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
-    </svg>
-    <span>Reconectar Pastas Salvas</span>
-  `;
-
-  if (reconnectedCount > 0) {
-    if (savedFoldersCard) savedFoldersCard.style.display = 'none';
-    showToast(`Biblioteca restaurada com ${reconnectedCount} pasta(s)! ⭐`, 'success');
+  if (!isSameFolderName(missing.name, scan.folderName)) {
+    const favs = loadFavorites();
+    if (renameFolderFavorites(favs, missing.name, scan.folderName)) saveFavorites(favs);
+    await renameFolderInThumbnailCache(missing.name, scan.folderName);
+    delete state.folderDiskPaths[missing.name];
   }
+  state.missingFolders = state.missingFolders.filter(f => f.id !== missing.id);
+  state.folderDiskPaths[scan.folderName] = scan.folderPath;
+  saveFolderDiskPaths();
+  await addFilesToLibrary(toLibraryFiles(scan), scan.folderName, { folderId: missing.id });
+  showToast(`Pasta "${scan.folderName}" localizada! 📂`, 'success');
+}
+
+/** Tira da biblioteca uma pasta que não foi encontrada. Os favoritos continuam guardados. */
+async function removeMissingFolder(missing) {
+  state.missingFolders = state.missingFolders.filter(f => f.id !== missing.id);
+  await removeFolderFromDB(missing.id);
+  renderFolderChips();
+  showToast(`Pasta "${missing.name}" removida da biblioteca.`);
 }
 
 /**
  * Adiciona uma pasta e seus arquivos 3D à biblioteca existente (suporte a múltiplas pastas)
  */
-async function addFilesToLibrary(files, folderName, dirHandle = null, persistToDB = true, existingFolderId = null) {
-  if (!files || files.length === 0) {
-    showToast(`Nenhum arquivo (.STL, .3MF ou .SVG) foi encontrado em "${folderName}".`, 'warning');
-    return;
-  }
-
+async function addFilesToLibrary(files, folderName, { persist = true, folderId: existingFolderId = null } = {}) {
   const folderId = existingFolderId || ('folder-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5));
   const savedFavs = loadFavorites();
 
@@ -1660,8 +1288,8 @@ async function addFilesToLibrary(files, folderName, dirHandle = null, persistToD
     lastModified: item.lastModified || (item.file && item.file.lastModified) || Date.now(),
     type: item.type,
     path: item.path,
-    handle: item.handle || null,
-    parentHandle: item.parentHandle || null,
+    fullDiskPath: item.fullDiskPath,
+    fullFolderDirectory: dirOfDiskPath(item.fullDiskPath),
     isFavorite: false,
     thumbnailUrl: null,
     metadata: null,
@@ -1674,22 +1302,6 @@ async function addFilesToLibrary(files, folderName, dirHandle = null, persistToD
     duplicateOrigins: ''
   }));
   if (applyFavorites(savedFavs, newModels)) saveFavorites(savedFavs);
-
-  // Caminho completo de cada arquivo no disco: o da varredura nativa ou, sem ele, a partir da pasta conhecida
-  const rootBase = (state.folderDiskPaths && state.folderDiskPaths[folderName]) || null;
-  newModels.forEach((m, i) => {
-    const scanned = files[i] && files[i].fullDiskPath;
-    if (scanned) {
-      m.fullDiskPath = scanned;
-    } else if (rootBase) {
-      let sub = (m.path || m.name).replace(/\//g, '\\');
-      if (sub.toLowerCase().startsWith(folderName.toLowerCase() + '\\')) {
-        sub = sub.substring(folderName.length + 1);
-      }
-      m.fullDiskPath = `${rootBase}\\${sub}`.replace(/\\\\+/g, '\\');
-    }
-    if (m.fullDiskPath) m.fullFolderDirectory = dirOfDiskPath(m.fullDiskPath);
-  });
 
   // Evitar duplicar pasta se já existir com o mesmo nome ou ID
   const existingFolderIndex = state.folders.findIndex(f => 
@@ -1708,33 +1320,16 @@ async function addFilesToLibrary(files, folderName, dirHandle = null, persistToD
   state.folders.push({
     id: folderId,
     name: folderName,
-    handle: dirHandle,
     count: newModels.length
   });
+  state.missingFolders = state.missingFolders.filter(f => !isSameFolderName(f.name, folderName));
 
-  // Pasta sem caminho conhecido (biblioteca antiga): tenta localizar no disco.
-  // Quando o caminho já é conhecido (escolhido no diálogo), nunca é trocado por um palpite pelo nome.
-  if (files[0] && !rootBase && window.electronAPI && typeof window.electronAPI.resolveDiskPath === 'function') {
-    window.electronAPI.resolveDiskPath(folderName, files[0].path || files[0].name)
-      .then((data) => {
-        if (data && data.rootFolder && !state.folderDiskPaths[folderName]) {
-          state.folderDiskPaths[folderName] = data.rootFolder;
-          saveFolderDiskPaths();
-          updateFolderTooltip(folderName, data.rootFolder);
-        }
-      })
-      .catch(() => {});
-  }
-
-  // Salvar no IndexedDB se solicitado
-  if (persistToDB) {
+  if (persist) {
     await saveFolderToDB({
       id: folderId,
       name: folderName,
-      handle: dirHandle,
       count: newModels.length,
-      isSample: folderName.includes('sample_models'),
-      diskPath: state.folderDiskPaths?.[folderName] || null
+      diskPath: state.folderDiskPaths[folderName] || null
     });
   }
 
@@ -1745,7 +1340,7 @@ async function addFilesToLibrary(files, folderName, dirHandle = null, persistToD
   state.models.sort((a, b) => compareModelNames(a.name, b.name));
 
   // Atualizar visualização para exibir a galeria (exceto se o usuário estiver na aba Em Alta)
-  if (!isOffLibrarySection()) {
+  if (!isOffLibrarySection() && state.models.length > 0) {
     dropZone.style.display = 'none';
     galleryContainer.style.display = 'block';
   }
@@ -1758,8 +1353,6 @@ async function addFilesToLibrary(files, folderName, dirHandle = null, persistToD
 
   // Calcular impressões digitais e detectar duplicatas em background
   updateDuplicatesState();
-
-  showToast(`Pasta "${folderName}" adicionada com ${newModels.length} modelo(s)!`, 'success');
 }
 
 let isRefreshingFolders = false;
@@ -1770,7 +1363,7 @@ let isRefreshingFolders = false;
  */
 async function refreshConnectedFolders() {
   if (isRefreshingFolders) return;
-  if (!state.folders || state.folders.length === 0) {
+  if (state.folders.length === 0 && state.missingFolders.length === 0) {
     showToast('Nenhuma pasta conectada para atualizar.', 'info');
     return;
   }
@@ -1792,73 +1385,39 @@ async function refreshConnectedFolders() {
   };
 
   try {
+    // Pastas que não tinham sido encontradas podem ter voltado (HD externo, nuvem)
+    let totalAdded = 0;
+    for (const missing of [...state.missingFolders]) {
+      if (await restoreFolder(missing)) {
+        totalAdded += state.folders.find(f => f.id === missing.id)?.count || 0;
+      }
+    }
+
     const savedFolders = await getAllFoldersFromDB();
     const savedFavs = loadFavorites();
 
-    let totalAdded = 0;
     let totalRemoved = 0;
     let totalUpdated = 0;
 
     for (const folder of [...state.folders]) {
-      if (folder.name && folder.name.includes('sample_models')) continue;
-
-      const savedEntry = (savedFolders || []).find(
-        sf => sf.id === folder.id || (sf.name && folder.name && sf.name.toLowerCase() === folder.name.toLowerCase())
+      const savedEntry = savedFolders.find(
+        sf => sf.id === folder.id || isSameFolderName(sf.name, folder.name)
       );
+      const diskPathCandidate = getFolderRootPath(folder) || savedEntry?.diskPath || folder.name;
 
-      let scannedFiles = null;
-      let resolvedRootPath = null;
-
-      // 1. Modo Desktop (Electron): varredura nativa direta no disco
-      if (window.electronAPI && typeof window.electronAPI.scanFolderDisk === 'function') {
-        const diskPathCandidate = getFolderRootPath(folder)
-          || (savedEntry && savedEntry.diskPath)
-          || (state.folderDiskPaths && state.folderDiskPaths[folder.name])
-          || folder.name;
-
-        if (diskPathCandidate) {
-          try {
-            const scanRes = await window.electronAPI.scanFolderDisk(diskPathCandidate);
-            if (scanRes && scanRes.success && Array.isArray(scanRes.files)) {
-              resolvedRootPath = scanRes.folderPath || diskPathCandidate;
-              state.folderDiskPaths[folder.name] = resolvedRootPath;
-              saveFolderDiskPaths();
-              scannedFiles = scanRes.files.map(item => ({
-                file: createDesktopFileProxy(item.fullDiskPath, item.name, item.size, item.lastModified),
-                name: item.name,
-                size: item.size,
-                lastModified: item.lastModified,
-                type: item.type,
-                path: item.path,
-                fullDiskPath: item.fullDiskPath,
-                fullFolderDirectory: resolvedRootPath + '\\',
-                handle: null,
-                parentHandle: null
-              }));
-            }
-          } catch (errScan) {
-            console.warn('Falha ao atualizar pasta no disco:', folder.name, errScan);
-          }
-        }
+      let scan = null;
+      try {
+        scan = await window.electronAPI.scanFolderDisk(diskPathCandidate);
+      } catch (errScan) {
+        console.warn('Falha ao atualizar pasta no disco:', folder.name, errScan);
       }
+      // Indisponível agora: os modelos já carregados continuam na tela
+      if (!scan || !scan.success) continue;
 
-      // 2. Fallback Web: FileSystemDirectoryHandle
-      const dirHandle = folder.handle || (savedEntry && savedEntry.handle);
-      if (scannedFiles === null && dirHandle) {
-        try {
-          let perm = await dirHandle.queryPermission({ mode: 'read' });
-          if (perm !== 'granted') {
-            perm = await dirHandle.requestPermission({ mode: 'read' });
-          }
-          if (perm === 'granted') {
-            scannedFiles = await scanDirectoryHandle(dirHandle);
-          }
-        } catch (errWeb) {
-          console.warn('Falha ao atualizar pasta via handle web:', folder.name, errWeb);
-        }
-      }
-
-      if (!Array.isArray(scannedFiles)) continue;
+      const rootPath = scan.folderPath;
+      state.folderDiskPaths[folder.name] = rootPath;
+      saveFolderDiskPaths();
+      const scannedFiles = toLibraryFiles(scan);
 
       const existingModels = state.models.filter(m => m.folderId === folder.id);
       const existingByKey = new Map();
@@ -1867,10 +1426,6 @@ async function refreshConnectedFolders() {
       });
 
       const seenKeys = new Set();
-      const rootBase = resolvedRootPath
-        || getFolderRootPath(folder)
-        || (state.folderDiskPaths && state.folderDiskPaths[folder.name])
-        || null;
 
       scannedFiles.forEach((item, index) => {
         const key = normRelKey(item.path || item.name, folder.name);
@@ -1896,10 +1451,6 @@ async function refreshConnectedFolders() {
             totalUpdated++;
           }
         } else {
-          let sub = (item.path || item.name).replace(/\//g, '\\');
-          if (sub.toLowerCase().startsWith(folder.name.toLowerCase() + '\\')) {
-            sub = sub.substring(folder.name.length + 1);
-          }
           const newModel = {
             id: `model-${folder.id}-sync-${Date.now()}-${index}-${Math.random().toString(36).substr(2, 4)}`,
             folderId: folder.id,
@@ -1910,8 +1461,6 @@ async function refreshConnectedFolders() {
             lastModified: item.lastModified || (item.file && item.file.lastModified) || Date.now(),
             type: item.type,
             path: item.path,
-            handle: item.handle || null,
-            parentHandle: item.parentHandle || null,
             isFavorite: false,
             thumbnailUrl: null,
             metadata: null,
@@ -1922,9 +1471,9 @@ async function refreshConnectedFolders() {
             isDuplicate: false,
             duplicatesCount: 0,
             duplicateOrigins: '',
-            fullDiskPath: item.fullDiskPath || (rootBase ? `${rootBase}\\${sub}`.replace(/\\\\+/g, '\\') : null)
+            fullDiskPath: item.fullDiskPath,
+            fullFolderDirectory: dirOfDiskPath(item.fullDiskPath)
           };
-          newModel.fullFolderDirectory = newModel.fullDiskPath ? dirOfDiskPath(newModel.fullDiskPath) : null;
           if (applyFavorites(savedFavs, [newModel])) saveFavorites(savedFavs);
           state.models.push(newModel);
           totalAdded++;
@@ -1952,10 +1501,8 @@ async function refreshConnectedFolders() {
       await saveFolderToDB({
         id: folder.id,
         name: folder.name,
-        handle: dirHandle || null,
         count: folder.count,
-        isSample: false,
-        diskPath: resolvedRootPath || (savedEntry && savedEntry.diskPath) || state.folderDiskPaths?.[folder.name] || null
+        diskPath: rootPath
       });
     }
 
@@ -2062,12 +1609,6 @@ async function removeFolder(folderId) {
     updateStatsBadge();
     updateDuplicatesFilterButton(0);
 
-    const remainingSaved = await getAllFoldersFromDB();
-    if (remainingSaved.length > 0) {
-      renderSavedFoldersCard(remainingSaved);
-    } else if (savedFoldersCard) {
-      savedFoldersCard.style.display = 'none';
-    }
     return;
   }
 
@@ -2220,7 +1761,7 @@ function renderFolderChips() {
     btnShowAllFolders.classList.toggle('active', !state.activeFolderId);
   }
 
-  if (totalFolders === 0) {
+  if (totalFolders === 0 && state.missingFolders.length === 0) {
     sidebarFoldersList.innerHTML = '<div class="sidebar-folders-empty" id="sidebarFoldersEmpty">Nenhuma pasta conectada</div>';
     return;
   }
@@ -2363,6 +1904,32 @@ function renderFolderChips() {
       });
     }
   });
+
+  state.missingFolders.forEach(renderMissingFolder);
+}
+
+/** Pasta salva que não está no disco: fica à vista, com as opções de localizar ou remover */
+function renderMissingFolder(missing) {
+  const item = document.createElement('div');
+  item.className = 'sidebar-folder-item is-missing';
+  item.title = `Pasta não encontrada${missing.diskPath ? `: ${missing.diskPath}` : ''}`;
+  item.innerHTML = `
+    <div class="sidebar-folder-left">
+      <span class="btn-folder-toggle-spacer"></span>
+      <span class="folder-item-icon">⚠️</span>
+      <span class="sidebar-folder-missing-text">
+        <span class="sidebar-folder-name">${escapeHtml(missing.name)}</span>
+        <span class="sidebar-folder-missing-label">Não encontrada</span>
+      </span>
+    </div>
+    <div class="sidebar-folder-missing-actions">
+      <button class="btn-locate-folder" type="button" title="Escolher onde esta pasta está agora">Localizar</button>
+      <button class="btn-remove-sidebar-folder" type="button" title="Remover pasta '${escapeHtml(missing.name)}' da biblioteca" aria-label="Remover pasta">&times;</button>
+    </div>
+  `;
+  item.querySelector('.btn-locate-folder').addEventListener('click', () => locateMissingFolder(missing));
+  item.querySelector('.btn-remove-sidebar-folder').addEventListener('click', () => removeMissingFolder(missing));
+  sidebarFoldersList.appendChild(item);
 }
 
 /**
@@ -2527,76 +2094,17 @@ async function renameModelFile(model, newBaseName) {
     return false;
   }
 
-  // 1. MODO DESKTOP (ELECTRON): Renomear nativamente no disco do Windows
-  let renamedDiskPath = null;
-  if (window.electronAPI && typeof window.electronAPI.renameFile === 'function' && model.fullDiskPath) {
-    try {
-      const res = await window.electronAPI.renameFile(model.fullDiskPath, newFullName);
-      if (!res.success) {
-        showToast(`Erro ao renomear arquivo: ${res.message}`, 'error');
-        return false;
-      }
-      renamedDiskPath = res.newPath;
-      // O leitor do arquivo guarda o caminho antigo: trocar pelo novo
-      model.file = createDesktopFileProxy(res.newPath, newFullName, model.size, model.lastModified);
-      showToast(`Arquivo renomeado para "${newFullName}" no disco! ✏️`, 'success');
-    } catch (e) {
-      showToast(`Erro ao renomear arquivo: ${e.message}`, 'error');
+  let newDiskPath;
+  try {
+    const res = await window.electronAPI.renameFile(model.fullDiskPath, newFullName);
+    if (!res.success) {
+      showToast(`Erro ao renomear arquivo: ${res.message}`, 'error');
       return false;
     }
-  } else if (model.handle) {
-    // 2. MODO WEB: Renomear via FileSystemHandle
-    try {
-      let hasPerm = false;
-      if (typeof model.handle.queryPermission === 'function') {
-        const status = await model.handle.queryPermission({ mode: 'readwrite' });
-        if (status === 'granted') {
-          hasPerm = true;
-        } else if (typeof model.handle.requestPermission === 'function') {
-          const req = await model.handle.requestPermission({ mode: 'readwrite' });
-          if (req === 'granted') hasPerm = true;
-        }
-      }
-
-      if (!hasPerm && model.parentHandle && typeof model.parentHandle.requestPermission === 'function') {
-        const req = await model.parentHandle.requestPermission({ mode: 'readwrite' });
-        if (req === 'granted') hasPerm = true;
-      }
-
-      // Renomear o arquivo no sistema operacional
-      if (typeof model.handle.move === 'function') {
-        await model.handle.move(newFullName);
-      } else if (model.parentHandle) {
-        // Fallback: criar novo arquivo, escrever dados e remover arquivo antigo
-        const newFileHandle = await model.parentHandle.getFileHandle(newFullName, { create: true });
-        const writable = await newFileHandle.createWritable();
-        const currentBlob = await model.handle.getFile();
-        await writable.write(currentBlob);
-        await writable.close();
-        await model.parentHandle.removeEntry(model.name);
-        model.handle = newFileHandle;
-      } else {
-        throw new Error('Sistema não possui suporte para mover arquivos diretamente.');
-      }
-
-      // Atualizar o objeto File local
-      if (typeof model.handle.getFile === 'function') {
-        try {
-          model.file = await model.handle.getFile();
-        } catch (_) {}
-      }
-      showToast(`Arquivo renomeado para "${newFullName}"! ✏️`, 'success');
-    } catch (err) {
-      if (err.name === 'AbortError' || err.name === 'NotAllowedError') {
-        showToast('Permissão negada para alterar o arquivo.', 'warning');
-        return false;
-      }
-      console.error('Erro ao renomear arquivo no disco:', err);
-      showToast('Erro ao renomear no disco: ' + err.message, 'error');
-      return false;
-    }
-  } else {
-    showToast(`Nome atualizado para "${newFullName}".`, 'info');
+    newDiskPath = res.newPath;
+  } catch (e) {
+    showToast(`Erro ao renomear arquivo: ${e.message}`, 'error');
+    return false;
   }
 
   const oldFavRef = { folderName: model.folderName, path: model.path, name: model.name };
@@ -2608,12 +2116,11 @@ async function renameModelFile(model, newBaseName) {
       ? model.path.substring(0, model.path.lastIndexOf('/') + 1) + newFullName
       : newFullName;
   }
-  if (renamedDiskPath) {
-    model.fullDiskPath = renamedDiskPath;
-    model.fullFolderDirectory = dirOfDiskPath(renamedDiskPath);
-  } else if (model.fullFolderDirectory) {
-    model.fullDiskPath = `${model.fullFolderDirectory}${newFullName}`;
-  }
+  model.fullDiskPath = newDiskPath;
+  model.fullFolderDirectory = dirOfDiskPath(newDiskPath);
+  // O leitor do arquivo guarda o caminho antigo: trocar pelo novo
+  model.file = createDesktopFileProxy(newDiskPath, newFullName, model.size, model.lastModified);
+  showToast(`Arquivo renomeado para "${newFullName}" no disco! ✏️`, 'success');
 
   // Se o modelo era favorito, o favorito acompanha o novo nome
   if (model.isFavorite) {
@@ -2884,9 +2391,6 @@ async function openEditCardModal(item) {
   (async () => {
     try {
       if (item.type === '3mf') {
-        if (!item.file && item.handle && typeof item.handle.getFile === 'function') {
-          item.file = await item.handle.getFile();
-        }
         if (item.file) {
           if (needsMakerOnlineCheck(item)) {
             await ensureMakerOnlineEnriched(item);
@@ -3117,14 +2621,6 @@ function setupEditCardFeature() {
 // ==========================================
 
 /**
- * A exclusão só existe no app desktop: os arquivos vão para a Lixeira do Windows
- * e podem ser restaurados por lá se a pessoa mudar de ideia.
- */
-function isTrashSupported() {
-  return !!(window.electronAPI && typeof window.electronAPI.trashFiles === 'function');
-}
-
-/**
  * Caminho real do arquivo no disco (o da varredura tem prioridade sobre o estimado)
  */
 function getModelDiskPath(model) {
@@ -3190,11 +2686,6 @@ function isTrashConfirmOpen() {
 async function trashModels(models, confirmOptions = {}) {
   const list = (models || []).filter(Boolean);
   if (list.length === 0) return [];
-
-  if (!isTrashSupported()) {
-    showToast('A exclusão de arquivos está disponível no app desktop do Vault3D.', 'info');
-    return [];
-  }
 
   const withPath = list.filter(m => getModelDiskPath(m));
   if (withPath.length === 0) {
@@ -3309,22 +2800,21 @@ async function keepOnlyThisCopy(model) {
   if (others.length === 0) return;
 
   // O selo de duplicado usa uma amostra do arquivo: antes de apagar, conferir o conteúdo inteiro
-  if (window.electronAPI && typeof window.electronAPI.hashFile === 'function') {
-    const keepHash = await window.electronAPI.hashFile(getModelDiskPath(model));
-    if (!keepHash) {
-      showToast('Não foi possível ler este arquivo para comparar as cópias.', 'error');
-      return;
-    }
-    const hashes = await Promise.all(others.map(m => window.electronAPI.hashFile(getModelDiskPath(m))));
-    const differing = others.filter((m, i) => hashes[i] !== keepHash);
-    others = others.filter((m, i) => hashes[i] === keepHash);
-    if (differing.length > 0) {
-      showToast(differing.length === 1
-        ? `"${differing[0].name}" não é idêntico e foi mantido.`
-        : `${differing.length} arquivos não são idênticos e foram mantidos.`, 'warning');
-    }
-    if (others.length === 0) return;
+  const keepHash = await window.electronAPI.hashFile(getModelDiskPath(model));
+  if (!keepHash) {
+    showToast('Não foi possível ler este arquivo para comparar as cópias.', 'error');
+    return;
   }
+  const hashes = await Promise.all(others.map(m => window.electronAPI.hashFile(getModelDiskPath(m))));
+  const differing = others.filter((m, i) => hashes[i] !== keepHash);
+  others = others.filter((m, i) => hashes[i] === keepHash);
+  if (differing.length > 0) {
+    showToast(differing.length === 1
+      ? `"${differing[0].name}" não é idêntico e foi mantido.`
+      : `${differing.length} arquivos não são idênticos e foram mantidos.`, 'warning');
+  }
+  if (others.length === 0) return;
+
   const folder = getModelParentFolderInfo(model);
   await trashModels(others, {
     title: others.length === 1 ? 'Apagar a outra cópia?' : `Apagar as outras ${others.length} cópias?`,
@@ -3352,7 +2842,7 @@ function trashSelectedModels() {
 }
 
 function setupTrashFeature() {
-  document.body.classList.toggle('can-trash', isTrashSupported());
+  document.body.classList.add('can-trash');
 
   if (btnModalTrash) btnModalTrash.addEventListener('click', trashModalItem);
   if (btnTrashSelection) btnTrashSelection.addEventListener('click', trashSelectedModels);
@@ -3377,7 +2867,7 @@ function setupTrashFeature() {
 
     // Tecla Delete: exclui o arquivo aberto ou os selecionados
     if (isMovePickerOpen() || isMoveConflictOpen()) return;
-    if (e.key !== 'Delete' || e.altKey || e.ctrlKey || e.metaKey || !isTrashSupported()) return;
+    if (e.key !== 'Delete' || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (viewerModal && viewerModal.classList.contains('active')) {
@@ -3393,13 +2883,6 @@ function setupTrashFeature() {
 // ==========================================
 // Mover arquivos entre as pastas conectadas
 // ==========================================
-
-/**
- * Mover também só existe no app desktop: o main process faz a operação no disco
- */
-function isMoveSupported() {
-  return !!(window.electronAPI && typeof window.electronAPI.moveFiles === 'function');
-}
 
 function getFolderRootPath(folder) {
   return (folder && state.folderDiskPaths && state.folderDiskPaths[folder.name]) || null;
@@ -3471,8 +2954,6 @@ function applyModelMove(model, folder, subPath, res) {
   if (res.lastModified) model.lastModified = res.lastModified;
   // O proxy de leitura guarda o caminho antigo: trocar pelo novo
   model.file = createDesktopFileProxy(res.newPath, newName, model.size, model.lastModified);
-  model.handle = null;
-  model.parentHandle = null;
 
   // O favorito acompanha o arquivo na pasta nova
   if (model.isFavorite) {
@@ -3567,10 +3048,6 @@ function reportMoveFailures(skipped, failed) {
  * Nada é sobrescrito: com nome repetido, a pessoa escolhe entre manter os dois ou pular.
  */
 async function moveModels(items, folderId, subPath = '') {
-  if (!isMoveSupported()) {
-    showToast('Mover arquivos está disponível no app desktop do Vault3D.', 'info');
-    return [];
-  }
   const folder = state.folders.find(f => f.id === folderId);
   const root = getFolderRootPath(folder);
   if (!folder || !root) {
@@ -3781,7 +3258,7 @@ function getFilteredMoveTargets() {
 }
 
 function openMovePicker(items) {
-  if (!isMoveSupported() || !moveModal) return;
+  if (!moveModal) return;
   const models = resolveMoveModels(items).filter(m => getModelDiskPath(m));
   if (models.length === 0) {
     showToast('Não foi possível localizar esses arquivos no disco.', 'error');
@@ -3967,7 +3444,7 @@ async function confirmMovePicker() {
 let moveDrag = null; // { items } enquanto um card está sendo arrastado
 
 function startMoveDrag(model) {
-  if (!isMoveSupported() || !model) return;
+  if (!model) return;
   const items = (state.isSelectionMode && state.selectedModelIds.has(model.id))
     ? state.models.filter(m => state.selectedModelIds.has(m.id))
     : [model];
@@ -4028,7 +3505,7 @@ function moveSelectedModels() {
 }
 
 function setupMoveFeature() {
-  document.body.classList.toggle('can-move', isMoveSupported());
+  document.body.classList.add('can-move');
 
   if (btnModalMove) btnModalMove.addEventListener('click', moveModalItem);
   if (btnMoveSelection) btnMoveSelection.addEventListener('click', moveSelectedModels);
@@ -4095,30 +3572,15 @@ function setupMoveFeature() {
 
 /**
  * Configura o comportamento nativo de Arrastar e Soltar (Drag & Drop)
- * permitindo arrastar o arquivo 3D do navegador para a janela do fatiador ou Windows Explorer
+ * permitindo arrastar o arquivo 3D para a janela do fatiador ou Windows Explorer
  */
 function setupModelDraggable(element, getModelFn) {
   if (!element) return;
   element.setAttribute('draggable', 'true');
 
-  // Ao pressionar o mouse, pré-carrega o File se necessário
-  element.addEventListener('pointerdown', async () => {
-    const model = typeof getModelFn === 'function' ? getModelFn() : getModelFn;
-    if (!model) return;
-    if (!model.file && model.handle && typeof model.handle.getFile === 'function') {
-      try {
-        model.file = await model.handle.getFile();
-      } catch (_) {}
-    }
-  });
-
   element.addEventListener('dragstart', (e) => {
     const model = typeof getModelFn === 'function' ? getModelFn() : getModelFn;
     if (!model) return;
-
-    const file = model.file || null;
-    const fileName = model.name || (file && file.name) || 'modelo_3d.3mf';
-    const fullPath = model.fullDiskPath || (model.fullFolderDirectory ? `${model.fullFolderDirectory}${model.name}` : '');
 
     element.classList.add('is-dragging');
     e.dataTransfer.effectAllowed = 'copyMove';
@@ -4126,34 +3588,7 @@ function setupModelDraggable(element, getModelFn) {
     // Soltar numa pasta da barra lateral move o arquivo para ela
     startMoveDrag(model);
 
-    if (file) {
-      if (!model._blobUrl) {
-        if (file instanceof Blob) {
-          model._blobUrl = URL.createObjectURL(file);
-        }
-      }
-      const blobUrl = model._blobUrl;
-
-      // 1. DownloadURL nativo do Chromium para arrastar para a janela do fatiador ou Windows Explorer
-      if (blobUrl) {
-        e.dataTransfer.setData('DownloadURL', `application/octet-stream:${fileName}:${blobUrl}`);
-      }
-
-      // 2. DataTransfer Items para navegadores / Electron
-      try {
-        if (e.dataTransfer.items && file instanceof Blob) {
-          e.dataTransfer.items.add(file);
-        }
-      } catch (_) {}
-
-      // 3. Fallback text/plain e URI list
-      e.dataTransfer.setData('text/plain', fullPath || fileName);
-      if (blobUrl) {
-        e.dataTransfer.setData('text/uri-list', blobUrl);
-      }
-    } else if (fullPath) {
-      e.dataTransfer.setData('text/plain', fullPath);
-    }
+    e.dataTransfer.setData('text/plain', model.fullDiskPath);
   });
 
   element.addEventListener('dragend', () => {
@@ -4162,75 +3597,41 @@ function setupModelDraggable(element, getModelFn) {
 }
 
 /**
- * Copia texto para a área de transferência do Windows / SO.
+ * Copia texto para a área de transferência do Windows.
  */
 async function copyTextToClipboard(text) {
-  if (window.electronAPI && typeof window.electronAPI.copyToClipboard === 'function') {
-    try {
-      const ok = await window.electronAPI.copyToClipboard(text);
-      if (ok) return true;
-    } catch (_) {}
-  }
-  if (navigator.clipboard && window.isSecureContext) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (_) {}
-  }
-  const textArea = document.createElement('textarea');
-  textArea.value = text;
-  textArea.style.position = 'fixed';
-  textArea.style.left = '-9999px';
-  textArea.style.top = '-9999px';
-  document.body.appendChild(textArea);
-  textArea.focus();
-  textArea.select();
-  let ok = false;
   try {
-    ok = document.execCommand('copy');
-  } catch (_) {}
-  textArea.remove();
-  return ok;
+    return await window.electronAPI.copyToClipboard(text);
+  } catch (_) {
+    return false;
+  }
 }
 
 /**
- * Retorna as configurações visuais do botão do Fatiador (Adapta entre Desktop e Web)
+ * Retorna o texto, a dica e o ícone do botão do Fatiador
  */
 function getSlicerButtonConfig(model = null) {
-  const isDesktop = Boolean(typeof window !== 'undefined' && window.electronAPI && window.electronAPI.isElectron);
-  if (isDesktop && isSvgModel(model)) return getSvgSlicerButtonConfig(model);
-  if (isDesktop) {
-    const defaultName = getDefaultSlicerName();
-    const fileKey = model ? getSlicerFileKey(model) : '';
-    // Último fatiador escolhido para este arquivo: o botão passa a mostrar o nome e o ícone dele
-    const last = fileKey ? getSlicerNames(getLastSlicer(fileKey)) : null;
-    // Sem histórico, o arquivo abre no padrão escolhido em "Fatiadores"
-    const known = last || (fileKey ? getSlicerNames(getSlicerState().defaultId) : null);
-    return {
-      text: known ? `Abrir no ${known.short}` : 'Abrir no Fatiador',
-      // No card o espaço é curto: ícone + nome do fatiador já dizem o que o botão faz
-      cardText: known ? known.short : 'Abrir no Fatiador',
-      title: last
-        ? `Abrir no ${last.full} (último usado neste arquivo; a setinha troca o fatiador)`
-        : defaultName
-        ? `Abrir no ${defaultName}`
-        : 'Abrir arquivo diretamente no seu Fatiador 3D padrão (Bambu Studio, OrcaSlicer, etc.)',
-      icon: known ? slicerIconHtml(known.iconUrl, 16) : `
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-          <polyline points="15 3 21 3 21 9"></polyline>
-          <line x1="10" y1="14" x2="21" y2="3"></line>
-        </svg>
-      `
-    };
-  }
+  if (isSvgModel(model)) return getSvgSlicerButtonConfig(model);
+  const defaultName = getDefaultSlicerName();
+  const fileKey = model ? getSlicerFileKey(model) : '';
+  // Último fatiador escolhido para este arquivo: o botão passa a mostrar o nome e o ícone dele
+  const last = fileKey ? getSlicerNames(getLastSlicer(fileKey)) : null;
+  // Sem histórico, o arquivo abre no padrão escolhido em "Fatiadores"
+  const known = last || (fileKey ? getSlicerNames(getSlicerState().defaultId) : null);
   return {
-    title: 'Copiar caminho para colar no fatiador ou Windows Explorer',
-    text: 'Copiar caminho',
-    icon: `
+    text: known ? `Abrir no ${known.short}` : 'Abrir no Fatiador',
+    // No card o espaço é curto: ícone + nome do fatiador já dizem o que o botão faz
+    cardText: known ? known.short : 'Abrir no Fatiador',
+    title: last
+      ? `Abrir no ${last.full} (último usado neste arquivo; a setinha troca o fatiador)`
+      : defaultName
+      ? `Abrir no ${defaultName}`
+      : 'Abrir arquivo diretamente no seu Fatiador 3D padrão (Bambu Studio, OrcaSlicer, etc.)',
+    icon: known ? slicerIconHtml(known.iconUrl, 16) : `
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <line x1="10" y1="14" x2="21" y2="3"></line>
       </svg>
     `
   };
@@ -4295,44 +3696,6 @@ function refreshSlicerLabels() {
 }
 
 /**
- * Resolve o caminho completo do arquivo no disco
- */
-async function resolveSlicerTarget(targetModel) {
-  if (!targetModel) return { targetModel: null, fullPath: null };
-
-  const folderName = targetModel.folderName || '';
-  const relPath = (targetModel.path || targetModel.name).replace(/\//g, '\\');
-
-  let fullPath = targetModel.fullDiskPath;
-  if (!fullPath && window.electronAPI && typeof window.electronAPI.resolveDiskPath === 'function') {
-    try {
-      const resolved = await window.electronAPI.resolveDiskPath(folderName, relPath);
-      if (resolved && resolved.success && resolved.fullPath) {
-        fullPath = resolved.fullPath;
-        targetModel.fullDiskPath = fullPath;
-        targetModel.fullFolderDirectory = resolved.folderPath;
-      }
-    } catch (err) {
-      console.warn('Erro ao resolver caminho no disco via Electron:', err);
-    }
-  }
-
-  const knownRoot = state.folderDiskPaths && state.folderDiskPaths[folderName];
-  if (!fullPath && knownRoot) {
-    const rootBase = knownRoot;
-    let sub = relPath;
-    if (sub.toLowerCase().startsWith(folderName.toLowerCase() + '\\')) {
-      sub = sub.substring(folderName.length + 1);
-    }
-    fullPath = `${rootBase}\\${sub}`.replace(/\\\\+/g, '\\');
-    targetModel.fullDiskPath = fullPath;
-    targetModel.fullFolderDirectory = rootBase + '\\';
-  }
-
-  return { targetModel, fullPath };
-}
-
-/**
  * Liga a setinha ▾ ao menu de fatiadores (abre o arquivo no fatiador escolhido)
  */
 function wireSlicerCaret(caretEl, getModel, mainBtn) {
@@ -4352,7 +3715,7 @@ function wireSlicerCaret(caretEl, getModel, mainBtn) {
 }
 
 /**
- * Abre o arquivo 3D diretamente no Fatiador (no app Desktop) ou copia o caminho (na Web).
+ * Abre o arquivo 3D no Fatiador; se não der, copia o caminho do arquivo.
  * slicerId (opcional) vem do menu da setinha; sem ele vale o padrão configurado em "Fatiadores".
  */
 async function openModelInSlicer(model, buttonEl, slicerId) {
@@ -4363,18 +3726,13 @@ async function openModelInSlicer(model, buttonEl, slicerId) {
   }
 
   try {
-    const { targetModel, fullPath } = await resolveSlicerTarget(model);
-    if (!targetModel) {
-      showToast('Nenhum arquivo 3D encontrado.', 'warning');
-      return;
-    }
-    const modelDisplayName = targetModel.name || targetModel.path || 'modelo 3D';
-    const fileKey = getSlicerFileKey(targetModel);
+    const fullPath = model.fullDiskPath;
+    const modelDisplayName = model.name || model.path || 'modelo 3D';
+    const fileKey = getSlicerFileKey(model);
     // Clique normal: reabre no último fatiador usado neste arquivo (escolhido pela setinha ou não)
     const chosenSlicerId = slicerId || getLastSlicer(fileKey) || undefined;
 
-    // 3. Se estiver no app Desktop (Electron), abrir diretamente no fatiador!
-    if (window.electronAPI && typeof window.electronAPI.openInSlicer === 'function' && fullPath) {
+    if (fullPath) {
       // Também copia para a área de transferência silenciosamente como conveniência
       copyTextToClipboard(fullPath).catch(() => {});
 
@@ -4414,8 +3772,8 @@ async function openModelInSlicer(model, buttonEl, slicerId) {
       }
     }
 
-    // Fallback para modo Web ou caso o SO não abra diretamente
-    const textToCopy = fullPath || targetModel.name;
+    // Não abriu: o caminho fica copiado para colar no fatiador
+    const textToCopy = fullPath || model.name;
     const copied = await copyTextToClipboard(textToCopy);
     if (!copied) {
       throw new Error('Não foi possível acessar a área de transferência.');
@@ -4656,7 +4014,7 @@ function createModelCard(model) {
   const dotIdx = model.name.lastIndexOf('.');
   const ext = dotIdx !== -1 ? model.name.substring(dotIdx) : `.${model.type}`;
   const baseName = dotIdx !== -1 ? model.name.substring(0, dotIdx) : model.name;
-  const showKeepOnly = model.isDuplicate && state.activeSection === 'duplicates' && isTrashSupported();
+  const showKeepOnly = model.isDuplicate && state.activeSection === 'duplicates';
 
   card.innerHTML = `
     <div class="card-thumbnail-wrapper">
@@ -5207,9 +4565,6 @@ async function ensureMakerOnlineEnriched(model) {
         if (!model.slicerData) model.slicerData = { isSliced: false };
         changed = await enrichFromMakerOnline(model.extras, model.plates || [], model.slicerData, model.name);
       } else if (!model.extras || (!model.extras.moChecked && !model.extras.designer && !model.extras.source)) {
-        if (!model.file && model.handle && typeof model.handle.getFile === 'function') {
-          model.file = await model.handle.getFile();
-        }
         if (model.file) {
           const buffer = await model.file.arrayBuffer();
           const res = await extract3MFThumbnail(buffer, model.name);
@@ -5340,9 +4695,6 @@ async function extractModelThumbnailAndMeta(model, forceExtractPlates = false) {
     }
   } catch (_) {}
 
-  if (!model.file && model.handle && typeof model.handle.getFile === 'function') {
-    model.file = await model.handle.getFile();
-  }
   if (!model.file) {
     throw new Error('Arquivo não disponível');
   }
@@ -5849,9 +5201,6 @@ async function loadAttachmentUrls(model, items) {
   const missing = items.filter(it => it && !model._attachmentUrls[it.path]);
   if (missing.length) {
     try {
-      if (!model.file && model.handle && typeof model.handle.getFile === 'function') {
-        model.file = await model.handle.getFile();
-      }
       if (!model.file) return model._attachmentUrls;
       const zip = await JSZip.loadAsync(await model.file.arrayBuffer());
       for (const it of missing) {
@@ -6001,13 +5350,6 @@ function renderPlatesList(plates) {
  */
 async function extractPlateImageOnDemand(model, plateId) {
   try {
-    if (!model.file && model.handle && typeof model.handle.getFile === 'function') {
-      try {
-        model.file = await model.handle.getFile();
-      } catch (errH) {
-        console.warn('Falha ao obter arquivo para extração da mesa:', errH);
-      }
-    }
     if (!model.file) return null;
 
     const buffer = await model.file.arrayBuffer();
@@ -6090,91 +5432,14 @@ async function selectPlate(plate) {
 }
 
 /**
- * Atualiza o tooltip do item de pasta na barra lateral para exibir o caminho completo no disco
- */
-function updateFolderTooltip(folderName, diskPath) {
-  if (!sidebarFoldersList) return;
-  const items = sidebarFoldersList.querySelectorAll('.sidebar-folder-item');
-  items.forEach(el => {
-    const nameSpan = el.querySelector('.sidebar-folder-name');
-    if (nameSpan && nameSpan.textContent.trim() === folderName) {
-      el.title = `${folderName}\nCaminho no disco: ${diskPath}`;
-    }
-  });
-}
-
-/**
  * Formata e exibe o caminho completo do arquivo desde o drive C:\
  */
 async function updateModalFilePath(model) {
   if (!model) return;
 
-  const folderName = model.folderName || '';
-  const relPath = (model.path || model.name).replace(/\//g, '\\');
-
-  // 1. Se o modelo já possui o caminho completo no disco cacheado
-  if (model.fullDiskPath && model.fullFolderDirectory) {
-    if (modalPathFolder) modalPathFolder.textContent = model.fullFolderDirectory;
-    if (modalPathName) modalPathName.textContent = model.name;
-    if (modalFileName) modalFileName.title = `${model.fullDiskPath}`;
-    return;
-  }
-
-  // 2. Se já conhecemos a raiz no disco dessa pasta
-  if (state.folderDiskPaths[folderName]) {
-    const rootDir = state.folderDiskPaths[folderName];
-    let sub = relPath;
-    if (sub.toLowerCase().startsWith(folderName.toLowerCase() + '\\')) {
-      sub = sub.substring(folderName.length + 1);
-    } else if (sub.toLowerCase() === folderName.toLowerCase()) {
-      sub = '';
-    }
-    const combined = sub ? `${rootDir}\\${sub}` : rootDir;
-    const lastSlash = combined.lastIndexOf('\\');
-    const folderDir = lastSlash !== -1 ? combined.substring(0, lastSlash + 1) : `${rootDir}\\`;
-    const fName = lastSlash !== -1 ? combined.substring(lastSlash + 1) : model.name;
-
-    model.fullDiskPath = combined;
-    model.fullFolderDirectory = folderDir;
-
-    if (modalPathFolder) modalPathFolder.textContent = folderDir;
-    if (modalPathName) modalPathName.textContent = fName;
-    if (modalFileName) modalFileName.title = `${combined}`;
-    return;
-  }
-
-  // 3. Pasta sem caminho conhecido: mostra o caminho dentro da biblioteca e tenta localizar no disco
-  let sub = relPath;
-  if (sub.toLowerCase().startsWith(folderName.toLowerCase() + '\\')) {
-    sub = sub.substring(folderName.length + 1);
-  }
-  const lastSlash = sub.lastIndexOf('\\');
-  const libraryDir = `${folderName}\\${lastSlash !== -1 ? sub.substring(0, lastSlash + 1) : ''}`;
-  if (modalPathFolder) modalPathFolder.textContent = libraryDir;
+  if (modalPathFolder) modalPathFolder.textContent = model.fullFolderDirectory;
   if (modalPathName) modalPathName.textContent = model.name;
-  if (modalFileName) modalFileName.title = `${libraryDir}${model.name}`;
-
-  if (!window.electronAPI || typeof window.electronAPI.resolveDiskPath !== 'function') return;
-  try {
-    const data = await window.electronAPI.resolveDiskPath(folderName, model.path || model.name);
-    if (data && data.fullPath) {
-      model.fullDiskPath = data.fullPath;
-      model.fullFolderDirectory = data.folderPath;
-      if (data.rootFolder && folderName && !state.folderDiskPaths[folderName]) {
-        state.folderDiskPaths[folderName] = data.rootFolder;
-        saveFolderDiskPaths();
-        updateFolderTooltip(folderName, data.rootFolder);
-      }
-      // Se este mesmo modelo ainda estiver ativo no modal, atualiza na tela
-      if (state.activeModel && state.activeModel.id === model.id) {
-        if (modalPathFolder) modalPathFolder.textContent = data.folderPath;
-        if (modalPathName) modalPathName.textContent = data.fileName || model.name;
-        if (modalFileName) modalFileName.title = `${data.fullPath}`;
-      }
-    }
-  } catch (err) {
-    // Silencioso: o caminho dentro da biblioteca já está na tela
-  }
+  if (modalFileName) modalFileName.title = model.fullDiskPath;
 }
 
 /**
@@ -6372,26 +5637,8 @@ function onModalResize() {
   }
 }
 
-/** Arquivo do Modelo para o visualizador: já lido, pelo handle da pasta ou pelo endereço (exemplos) */
+/** Arquivo do Modelo para o visualizador */
 async function ensureModelFile(model) {
-  if (!model.file && model.handle && typeof model.handle.getFile === 'function') {
-    try {
-      model.file = await model.handle.getFile();
-    } catch (e) {
-      console.warn('Handle getFile falhou:', e);
-    }
-  }
-  if (!model.file && model.url) {
-    try {
-      const resp = await fetch(model.url);
-      if (resp.ok) {
-        const blob = await resp.blob();
-        model.file = new File([blob], model.name, { type: 'application/octet-stream' });
-      }
-    } catch (e) {
-      console.warn('Fetch model.url falhou:', e);
-    }
-  }
   if (!model.file) {
     throw new Error('Arquivo não disponível');
   }
@@ -6987,23 +6234,21 @@ async function prefetchTrendingSilent() {
   }
 
   try {
-    if (window.electronAPI && typeof window.electronAPI.fetchTrendingModels === 'function') {
-      const rawRes = await window.electronAPI.fetchTrendingModels({ force: false, range: trendingState.range });
-      let res = normalizeTrendingPayload(rawRes);
-      if (res && (!res.ranges?.['7d']?.makerOnline || res.ranges['7d'].makerOnline.length < 15)) {
-        const moByRange = await fetchMakerOnlineAllRangesClient().catch(() => null);
-        if (moByRange) {
-          ['48h', '7d', '15d'].forEach((rk) => {
-            if (moByRange[rk]?.length) res.ranges[rk].makerOnline = moByRange[rk];
-          });
-        }
+    const rawRes = await window.electronAPI.fetchTrendingModels({ force: false, range: trendingState.range });
+    const res = normalizeTrendingPayload(rawRes);
+    if (res && (!res.ranges?.['7d']?.makerOnline || res.ranges['7d'].makerOnline.length < 15)) {
+      const moByRange = await fetchMakerOnlineAllRangesClient().catch(() => null);
+      if (moByRange) {
+        ['48h', '7d', '15d'].forEach((rk) => {
+          if (moByRange[rk]?.length) res.ranges[rk].makerOnline = moByRange[rk];
+        });
       }
-      if (res && res.success) {
-        trendingState.data = res;
-        saveTrendingToLocalCache(res);
-        if (state.activeSection === 'trending') {
-          renderTrendingSection(res);
-        }
+    }
+    if (res && res.success) {
+      trendingState.data = res;
+      saveTrendingToLocalCache(res);
+      if (state.activeSection === 'trending') {
+        renderTrendingSection(res);
       }
     }
   } catch (_) {}
@@ -7053,13 +6298,10 @@ async function loadAndRenderTrending(force = false) {
   }
 
   try {
-    let payload = null;
-    if (window.electronAPI && typeof window.electronAPI.fetchTrendingModels === 'function') {
-      const rawRes = await window.electronAPI.fetchTrendingModels({ force, range: trendingState.range });
-      payload = normalizeTrendingPayload(rawRes);
-    }
+    const rawRes = await window.electronAPI.fetchTrendingModels({ force, range: trendingState.range });
+    let payload = normalizeTrendingPayload(rawRes);
 
-    // Se MakerOnline vier com menos de 15 itens por faixa ou estiver no navegador, completa via cliente
+    // Se MakerOnline vier com menos de 15 itens por faixa, completa por aqui
     const missingMoRanges = !payload ||
       (payload.ranges?.['48h']?.makerOnline?.length || 0) < 15 ||
       (payload.ranges?.['7d']?.makerOnline?.length || 0) < 15 ||
@@ -7167,15 +6409,6 @@ function renderTrendingEmptyOrError(gridEl, platformName, platformUrl) {
   const btnRetry = gridEl.querySelector('.btn-retry-trending');
   if (btnRetry) {
     btnRetry.addEventListener('click', () => loadAndRenderTrending(true));
-  }
-  const extLink = gridEl.querySelector('.trending-ext-fallback');
-  if (extLink) {
-    extLink.addEventListener('click', (e) => {
-      if (window.electronAPI && typeof window.electronAPI.openExternalUrl === 'function') {
-        e.preventDefault();
-        window.electronAPI.openExternalUrl(platformUrl);
-      }
-    });
   }
 }
 
@@ -7304,11 +6537,7 @@ function createTrendingCard(item) {
   const openModelPage = (e) => {
     if (e) e.stopPropagation();
     if (!item.url) return;
-    if (window.electronAPI && typeof window.electronAPI.openExternalUrl === 'function') {
-      window.electronAPI.openExternalUrl(item.url);
-    } else {
-      window.open(item.url, '_blank', 'noopener,noreferrer');
-    }
+    window.open(item.url, '_blank', 'noopener,noreferrer');
   };
 
   const openBtn = card.querySelector('.trending-open-btn');
@@ -7380,7 +6609,6 @@ window.updateStatsBadge = updateStatsBadge;
 window.setNavSection = setNavSection;
 window.setTrendingRange = setTrendingRange;
 window.loadAndRenderTrending = loadAndRenderTrending;
-window.loadSampleModels = loadSampleModels;
 window.getModelCacheKey = getModelCacheKey;
 window.getCachedThumbnail = getCachedThumbnail;
 window.saveCachedThumbnail = saveCachedThumbnail;

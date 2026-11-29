@@ -172,7 +172,7 @@
 
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.48.1';
-    import { getSupabaseConfig } from '/supabase-config.js';
+    import { SUPABASE_URL, SUPABASE_ANON_KEY } from '/supabase-config.js';
 
     const $ = id => document.getElementById(id);
     const nf = new Intl.NumberFormat('pt-BR');
@@ -341,8 +341,7 @@
     }
 
     async function boot() {
-      const config = await getSupabaseConfig();
-      supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+      supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, storageKey: 'vault3d-dash-auth' }
       });
       const { data } = await supabase.auth.getSession();

@@ -1,6 +1,6 @@
 # 🧊 Vault3D - Gerenciador de arquivos 3D (STL e 3MF)
 
-Aplicativo para Windows que organiza, inspeciona e visualiza arquivos de impressão 3D (**STL** e **3MF**) direto do computador, sem abrir o fatiador.
+Aplicativo para Windows que organiza, inspeciona e visualiza arquivos de impressão 3D (**STL**, **3MF** e **SVG**) direto do computador, sem abrir o fatiador. Só existe na versão instalada.
 
 ---
 
@@ -10,7 +10,7 @@ Aplicativo para Windows que organiza, inspeciona e visualiza arquivos de impress
 - **3MF com várias mesas**: miniatura de cada mesa, tempo e gramas de filamento, cores, autor, licença e origem (MakerWorld e MakerOnline).
 - **Visualizador 3D** (Three.js) com órbita, zoom e várias peças ao mesmo tempo.
 - **Abrir no fatiador**: detecta os fatiadores instalados, lembra o último usado em cada arquivo.
-- **Organização**: favoritos, projetos, renomear, mover entre pastas, duplicados e Lixeira do Windows.
+- **Organização**: favoritos, renomear, mover entre pastas, duplicados e Lixeira do Windows.
 - **Filamentos**: cadastro dos carretéis (marca, material, cor e quanto resta) e aviso no 3MF se você tem o material e a cor.
 - **Calculadora**: formulário que soma filamentos, energia, desgaste e falhas e devolve o custo da peça e o preço de venda.
 - **Novidades**: janela com o que mudou em cada versão (textos em `changelog.js`).
@@ -33,6 +33,19 @@ Mudanças em `main.js` ou `preload.js` pedem fechar e abrir o app de novo. Mudan
 ### Bibliotecas (pasta `vendor/`)
 
 Three.js, JSZip e o cliente do Supabase ficam empacotados em `vendor/`, para o app abrir sem depender de CDN e funcionar sem internet (menos o login). Para atualizar uma versão: mude a versão em `devDependencies` no `package.json`, rode `npm install` e depois `npm run vendor`.
+
+---
+
+## 🌐 Site
+
+O mesmo repositório publica na Vercel a parte web, que não é o app:
+
+- `index.html`: página de download
+- `indicacoes.html`: produtos indicados, abertos a partir do app
+- `dash/`: painel de administração (uso do app)
+- `auth/callback/`: recebe o link de login do e-mail e abre o app instalado
+
+O `.vercelignore` deixa os arquivos do app fora do site. Um arquivo novo do app na raiz precisa entrar nele.
 
 ---
 

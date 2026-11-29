@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { favoriteKeyOf, isFileFavorite, applyFavorites, addFileFavorite, removeFileFavorite } from '../favorites.js';
+import { favoriteKeyOf, isFileFavorite, applyFavorites, addFileFavorite, removeFileFavorite, renameFolderFavorites } from '../favorites.js';
 
 const base = (folderName, path) => ({ folderName, path, name: path.split('/').pop() });
 
@@ -29,6 +29,17 @@ test('Lista antiga (só o nome) continua valendo e é convertida', () => {
   assert.equal(models[0].isFavorite, true);
   assert.equal(models[1].isFavorite, false);
   assert.ok(favs.has(favoriteKeyOf(models[0])));
+});
+
+test('Pasta renomeada no disco leva os favoritos dela, sem mexer nos das outras', () => {
+  const favs = new Set();
+  addFileFavorite(favs, base('Brinquedos', 'sub/base.stl'));
+  addFileFavorite(favs, base('Brinquedos 2', 'base.stl'));
+  assert.equal(renameFolderFavorites(favs, 'Brinquedos', 'Jogos'), true);
+  assert.equal(isFileFavorite(favs, base('Jogos', 'sub/base.stl')), true);
+  assert.equal(isFileFavorite(favs, base('Brinquedos', 'sub/base.stl')), false);
+  assert.equal(isFileFavorite(favs, base('Brinquedos 2', 'base.stl')), true);
+  assert.equal(renameFolderFavorites(favs, 'Inexistente', 'Outra'), false);
 });
 
 test('Desfavoritar tira a chave nova e a antiga', () => {

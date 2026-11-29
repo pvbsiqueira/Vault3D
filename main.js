@@ -70,8 +70,8 @@ function createWindow() {
   // Ocultar barra de menu padrão do Windows para visual limpo estilo app moderno
   mainWindow.setMenuBarVisibility(false);
 
-  // Só as permissões que o app usa (copiar texto, tela cheia do visualizador e pastas no modo web)
-  const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'fileSystem']);
+  // Só as permissões que o app usa (copiar texto e tela cheia do visualizador)
+  const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'clipboard-read', 'fullscreen']);
   session.defaultSession.setPermissionCheckHandler((webContents, permission) => ALLOWED_PERMISSIONS.has(permission));
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)));
 
@@ -240,14 +240,14 @@ ipcMain.handle('open-in-explorer', async (event, targetPath) => {
   return false;
 });
 
-// Função auxiliar interna para resolução de caminhos de pastas no disco do Windows
-function resolveDiskPathInternal(folderName, relPath = '') {
-  if (!folderName) return { success: false };
+/** Nome da pasta; na raiz de um disco (pendrive, HD externo) o nome é a própria letra, ex.: "E:" */
+function folderNameOf(folderPath) {
+  return path.basename(folderPath) || folderPath.replace(/[\\/]+$/, '');
+}
 
-  const cleanRel = (relPath || '').replace(/\//g, path.sep);
+// Registros antigos da biblioteca guardavam só o nome da pasta: procura nos lugares comuns
+function findFolderByName(folderName) {
   const home = app.getPath('home');
-
-  // Pastas candidatas comuns no Windows
   const candidateRoots = [
     path.join(home, 'Downloads', folderName),
     path.join(home, 'Desktop', folderName),
@@ -257,27 +257,16 @@ function resolveDiskPathInternal(folderName, relPath = '') {
     ...['C', 'D', 'E', 'F', 'G'].map(letter => `${letter}:\\${folderName}`)
   ];
 
-  // Só aceita o palpite quando existe exatamente uma pasta com esse nome (e o arquivo está nela):
+  // Só aceita o palpite quando existe exatamente uma pasta com esse nome:
   // com duas pastas iguais em lugares diferentes não dá para saber qual é a certa.
   const matches = candidateRoots.filter(root => {
     try {
-      if (!fs.statSync(root).isDirectory()) return false;
-      return !cleanRel || fs.existsSync(path.join(root, cleanRel));
+      return fs.statSync(root).isDirectory();
     } catch (_) {
       return false;
     }
   });
-  if (matches.length !== 1) return { success: false, ambiguous: matches.length > 1 };
-
-  const root = matches[0];
-  const fullPath = cleanRel ? path.join(root, cleanRel) : root;
-  return {
-    success: true,
-    rootFolder: root,
-    folderPath: path.dirname(fullPath) + path.sep,
-    fullPath,
-    fileName: path.basename(fullPath)
-  };
+  return matches.length === 1 ? matches[0] : null;
 }
 
 // Varredura recursiva nativa ultrarrápida com Node.js fs
@@ -312,35 +301,28 @@ async function scanDirectoryDiskRecursive(dirPath, rootPath = dirPath) {
   return results;
 }
 
-// 5. Resolução nativa de caminhos no disco do Windows
-ipcMain.handle('resolve-disk-path', async (event, { folderName, relPath }) => {
-  return resolveDiskPathInternal(folderName, relPath);
-});
-
 // 5.1. Varredura nativa completa de pasta no disco
 ipcMain.handle('scan-folder-disk', async (event, targetPathOrName) => {
   if (!targetPathOrName) return { success: false, message: 'Caminho não fornecido' };
 
   let targetFolder = targetPathOrName;
-  if (!fs.existsSync(targetFolder)) {
-    const resolved = resolveDiskPathInternal(targetPathOrName);
-    if (resolved.success && resolved.rootFolder) {
-      targetFolder = resolved.rootFolder;
-    } else {
-      return { success: false, message: 'Pasta não encontrada no disco' };
-    }
+  if (!path.isAbsolute(targetFolder)) {
+    targetFolder = findFolderByName(targetPathOrName);
+  }
+  if (!targetFolder || !fs.existsSync(targetFolder)) {
+    return { success: false, message: 'Pasta não encontrada no disco' };
   }
 
   try {
     const stat = await fs.promises.stat(targetFolder);
     if (!stat.isDirectory()) {
-      return { success: false, message: 'O caminho não é uma pasta' };
+      return { success: false, notFolder: true, message: 'O caminho não é uma pasta' };
     }
     const files = await scanDirectoryDiskRecursive(targetFolder, targetFolder);
     return {
       success: true,
       folderPath: targetFolder,
-      folderName: path.basename(targetFolder),
+      folderName: folderNameOf(targetFolder),
       files
     };
   } catch (err) {
@@ -388,12 +370,7 @@ ipcMain.handle('select-folder-dialog', async (event, defaultPath) => {
   if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
     return { canceled: true };
   }
-  const folderPath = result.filePaths[0];
-  return {
-    canceled: false,
-    folderPath,
-    folderName: path.basename(folderPath)
-  };
+  return { canceled: false, folderPath: result.filePaths[0] };
 });
 
 // 6. Abrir arquivo 3D no Fatiador: o escolhido no menu do card ou o padrão do usuário.

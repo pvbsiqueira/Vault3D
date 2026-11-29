@@ -3,12 +3,7 @@
  * - Lista os fatiadores detectados pelo processo principal (slicers.js)
  * - Setinha ▾ ao lado do "Abrir no Fatiador" com um menu para abrir em outro fatiador
  * - Seção "Fatiadores" da página Configurações: fatiador padrão e fatiadores extras
- * Só existe no app Desktop; na Web o botão continua copiando o caminho.
  */
-
-const api = () => (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.listSlicers === 'function')
-  ? window.electronAPI
-  : null;
 
 const slicerState = {
   loaded: false,
@@ -25,10 +20,6 @@ function escapeHtml(str) {
 
 const CARET_ICON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
 const CHECK_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-
-export function isSlicerChoiceSupported() {
-  return Boolean(api());
-}
 
 export function getSlicerState() {
   return slicerState;
@@ -132,11 +123,9 @@ function applyState(res) {
 }
 
 export async function loadSlicers(force = false) {
-  const a = api();
-  if (!a) return slicerState;
   document.body.classList.add('can-pick-slicer');
   try {
-    applyState(await a.listSlicers(force));
+    applyState(await window.electronAPI.listSlicers(force));
   } catch (e) {
     console.warn('Erro ao carregar fatiadores:', e);
   }
@@ -150,7 +139,6 @@ export function slicerSplitHtml(cfg, extraClass = '', fileKey = '') {
       ${cfg.icon}
       <span>${escapeHtml(cfg.cardText || cfg.text)}</span>
     </button>`;
-  if (!isSlicerChoiceSupported()) return btn;
   return `
     <div class="slicer-split">
       ${btn}
@@ -281,7 +269,6 @@ function renderSettingsList() {
 
 /** Atualiza a seção Fatiadores (detecta de novo: pega fatiadores instalados depois que o app abriu) */
 export async function refreshSlicerSettings() {
-  if (!api()) return;
   renderSettingsList();
   await loadSlicers(true);
   renderSettingsList();
@@ -300,13 +287,13 @@ function bindSettingsSection() {
       if (remove) {
         e.preventDefault();
         e.stopPropagation();
-        applyState(await api().removeCustomSlicer(remove.dataset.id));
+        applyState(await window.electronAPI.removeCustomSlicer(remove.dataset.id));
         renderSettingsList();
         return;
       }
       const row = e.target.closest('.slicer-row');
       if (row && row.dataset.id !== slicerState.defaultId) {
-        applyState(await api().setSlicerPrefs({ defaultId: row.dataset.id }));
+        applyState(await window.electronAPI.setSlicerPrefs({ defaultId: row.dataset.id }));
         renderSettingsList();
       }
     });
@@ -322,7 +309,7 @@ function bindSettingsSection() {
   const btnAdd = document.getElementById('btnAddCustomSlicer');
   if (btnAdd) {
     btnAdd.addEventListener('click', async () => {
-      const res = await api().addCustomSlicer();
+      const res = await window.electronAPI.addCustomSlicer();
       if (res && !res.canceled) {
         applyState(res);
         renderSettingsList();
@@ -332,7 +319,6 @@ function bindSettingsSection() {
 }
 
 export function initSlicerPicker() {
-  if (!api()) return;
   loadSlicers();
   bindSettingsSection();
 }

@@ -14,6 +14,10 @@ _Avoid_: Galeria, acervo
 Uma pasta do computador do usuário que o app lê para montar a Biblioteca. Os arquivos nunca saem do computador.
 _Avoid_: Diretório, pasta monitorada
 
+**Pasta não encontrada**:
+Uma Pasta conectada que o app não acha no disco (renomeada, movida, HD externo ou nuvem indisponível). Continua na barra lateral para o usuário localizar ou remover, e os favoritos dela ficam guardados.
+_Avoid_: Pasta perdida, pasta desconectada
+
 **Modelo**:
 Um arquivo STL, 3MF ou SVG que aparece como um card na biblioteca do usuário. Um SVG é um desenho 2D: o app mostra o desenho e suas medidas, e a altura da peça é decidida no fatiador.
 _Avoid_: Arquivo, item, peça, desenho (para o SVG)

@@ -535,25 +535,12 @@ function buildMakerOnlineKeywords(fileName, extras) {
   return candidates.slice(0, 6);
 }
 
-async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 4500) {
-  // No app Desktop a consulta passa pelo processo principal (a janela não chama outros sites direto)
-  if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.fetchMakerOnlineJson === 'function') {
-    try {
-      return await window.electronAPI.fetchMakerOnlineJson(url, { method: options.method, body: options.body });
-    } catch (_) {
-      return null;
-    }
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+/** A consulta passa pelo processo principal (a janela não chama outros sites direto) */
+async function fetchMakerOnlineJson(url, options = {}) {
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    if (!res.ok) return null;
-    return await res.json();
+    return await window.electronAPI.fetchMakerOnlineJson(url, { method: options.method, body: options.body });
   } catch (_) {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -580,7 +567,7 @@ export async function enrichFromMakerOnline(extras, plates = [], slicerData = nu
 
     for (const kw of keywords) {
       if (matchedDetail) break;
-      const searchRes = await fetchJsonWithTimeout('https://www.makeronline.com/api/search/model', {
+      const searchRes = await fetchMakerOnlineJson('https://www.makeronline.com/api/search/model', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ keyword: kw, print_type: 0, page: 1, page_size: 12 })
@@ -597,7 +584,7 @@ export async function enrichFromMakerOnline(extras, plates = [], slicerData = nu
       for (let i = 0; i < moldIds.length; i += 4) {
         const batch = moldIds.slice(i, i + 4);
         const details = await Promise.all(
-          batch.map(id => fetchJsonWithTimeout(`https://www.makeronline.com/api/mold/detail?id=${id}`))
+          batch.map(id => fetchMakerOnlineJson(`https://www.makeronline.com/api/mold/detail?id=${id}`))
         );
 
         for (const dRes of details) {

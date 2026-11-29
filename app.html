@@ -69,37 +69,6 @@
         </div>
       </div>
 
-      <!-- Aviso e botão de Configuração de Chaves Supabase (caso não configuradas) -->
-      <div class="auth-config-notice" id="authConfigNotice" style="display: none;">
-        <p>Credenciais do Supabase não detectadas no <code>.env</code>.</p>
-        <button type="button" class="btn-auth-config" id="btnOpenConfigModal">Configurar Chaves Supabase</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="modal auth-config-modal" id="authConfigModal" style="display: none;">
-    <div class="modal-backdrop" id="authConfigBackdrop"></div>
-    <div class="auth-config-card">
-      <div class="auth-config-header">
-        <div class="auth-config-header-text">
-          <h3>Configuração do Supabase</h3>
-          <p>Informe a URL do seu projeto e a chave anônima pública (anon key).</p>
-        </div>
-        <button class="auth-config-close" id="btnCloseConfigModal" type="button">&times;</button>
-      </div>
-      <div class="auth-config-body">
-        <div class="auth-config-field">
-          <label for="inputSupabaseUrl">Supabase Project URL (NEXT_PUBLIC_SUPABASE_URL)</label>
-          <input type="url" id="inputSupabaseUrl" class="auth-config-input" placeholder="https://xyzproject.supabase.co">
-        </div>
-        <div class="auth-config-field">
-          <label for="inputSupabaseAnonKey">Supabase Anon Key (NEXT_PUBLIC_SUPABASE_ANON_KEY)</label>
-          <input type="password" id="inputSupabaseAnonKey" class="auth-config-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
-        </div>
-      </div>
-      <div class="auth-config-footer">
-        <button class="auth-config-save" id="btnSaveSupabaseConfig" type="button">Salvar Credenciais</button>
-      </div>
     </div>
   </div>
 
@@ -132,7 +101,6 @@
           <span>Adicionar pasta</span>
         </button>
 
-        <input type="file" id="folderInputFallback" webkitdirectory directory multiple style="display: none;">
       </div>
 
       <!-- Menus e Filtros de Navegação -->
@@ -386,30 +354,6 @@
         <!-- Estado Vazio / Dropzone Inicial -->
         <div class="empty-state" id="dropZone">
           
-          <!-- Card de Reconexão de Pastas Salvas -->
-          <div class="saved-folders-reconnect-card" id="savedFoldersCard" style="display: none;">
-            <div class="reconnect-header">
-              <div class="reconnect-icon-wrap">⚡</div>
-              <div class="reconnect-info">
-                <h3 class="reconnect-title">Restaurar Biblioteca Salva</h3>
-                <p class="reconnect-subtitle">Você possui <strong id="savedFoldersCount">0</strong> pasta(s) salva(s) prontas para reconexão instantânea:</p>
-              </div>
-            </div>
-            <div class="saved-folders-preview-list" id="savedFoldersPreviewList"></div>
-            <div class="reconnect-actions">
-              <button id="btnReconnectAllFolders" class="btn btn-primary" title="Reconectar e carregar todas as pastas salvas" type="button">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
-                </svg>
-                <span>Reconectar Pastas Salvas</span>
-              </button>
-              <button id="btnClearSavedFolders" class="btn btn-secondary" title="Limpar histórico de pastas salvas" type="button">
-                Esquecer Pastas
-              </button>
-            </div>
-            <div class="reconnect-divider"><span>ou escolha uma nova pasta abaixo</span></div>
-          </div>
-
           <div class="empty-state-default" id="emptyStateDefault">
             <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>

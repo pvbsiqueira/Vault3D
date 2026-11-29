@@ -208,6 +208,23 @@ body.dashboard-body {
 }
 .sidebar-folder-name,
 .sidebar-folder-item.is-subfolder .sidebar-folder-name { color: var(--text-secondary); font-weight: 500; }
+
+/* Pasta salva que não foi encontrada no disco */
+.sidebar-folder-item.is-missing { cursor: default; }
+.sidebar-folder-item.is-missing .sidebar-folder-name { color: var(--text-secondary); }
+.sidebar-folder-missing-text { display: flex; flex-direction: column; min-width: 0; }
+.sidebar-folder-missing-label { font-size: 11px; color: #fbbf24; }
+.sidebar-folder-missing-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.btn-locate-folder {
+  font: 600 11px/1 inherit;
+  padding: 5px 7px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+}
+.btn-locate-folder:hover { filter: brightness(1.15); }
 .sidebar-folder-item:hover .sidebar-folder-name,
 .sidebar-folder-item.active .sidebar-folder-name,
 .sidebar-folder-item.is-subfolder:hover .sidebar-folder-name,
@@ -449,7 +466,6 @@ body.dashboard-body {
   text-overflow: ellipsis;
 }
 
-
 /* Estado vazio */
 .empty-state {
   margin-top: 0;
@@ -466,17 +482,6 @@ body.dashboard-body {
 .btn { font-family: inherit; font-size: 13px; font-weight: 600; border-radius: var(--radius-sm); padding: 0 14px; height: 34px; }
 .btn-secondary { background: var(--bg-card); border: 1px solid var(--line-strong); color: var(--text-primary); }
 .btn-secondary:hover { background: var(--bg-card-hover); border-color: rgba(255, 255, 255, 0.2); }
-
-.saved-folders-reconnect-card {
-  background: var(--bg-card);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-.reconnect-icon-wrap { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); border-radius: 8px; }
-.saved-folder-preview-item { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.saved-folder-name { color: var(--text-primary); }
 
 /* Seções */
 .gallery-section { margin-bottom: 32px; }
@@ -668,7 +673,6 @@ body.dashboard-body {
 
 /* ---------- Botões sobre ciano: texto escuro para contraste ---------- */
 .btn-modal-slicer-footer,
-.auth-config-save,
 .btn-selection-action.primary,
 .btn-auth-submit,
 .btn-verify-otp,
@@ -679,7 +683,6 @@ body.dashboard-body {
   box-shadow: none !important;
 }
 .btn-modal-slicer-footer:hover,
-.auth-config-save:hover,
 .btn-selection-action.primary:hover,
 .btn-auth-submit:hover,
 .btn-verify-otp:hover,
@@ -1406,7 +1409,6 @@ body.dashboard-body {
 .login-link:hover:not(:disabled) { color: var(--accent); }
 .login-link:disabled { cursor: default; opacity: 0.7; }
 .login-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--text-muted); }
-.login-card .auth-config-notice { margin: 0; text-align: center; font-size: 12.5px; color: var(--text-secondary); }
 
 /* Exclusão de arquivos (Lixeira do Windows) */
 body:not(.can-trash) .trash-only { display: none !important; }
@@ -2476,8 +2478,6 @@ body.is-moving-files .sidebar-folder-item.is-move-source { opacity: 0.5; }
   align-items: center;
   gap: 8px;
 }
-
-
 
 /* ---------- Escolha do fatiador (setinha ▾, menu e modal "Fatiadores") ---------- */
 body:not(.can-pick-slicer) .slicer-only { display: none !important; }

@@ -11,7 +11,7 @@
  */
 
 import { getSupabase } from './supabase-client.js';
-import { getSupabaseConfig } from './supabase-config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-config.js';
 
 const STORAGE_KEY = 'vault3d_usage_sessions';
 const LOCAL_HEARTBEAT_MS = 60 * 1000; // só grava no próprio PC, não envia nada
@@ -19,7 +19,6 @@ const MAX_PENDING_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
 let current = null;
 let accessToken = null;
-let supabaseConfig = null;
 let heartbeatTimer = null;
 let started = false;
 
@@ -106,14 +105,14 @@ function sendOnClose() {
   current.lastSeenAt = current.endedAt;
   upsertPending(current);
 
-  if (!accessToken || !supabaseConfig?.isConfigured) return;
+  if (!accessToken) return;
   try {
-    fetch(`${supabaseConfig.supabaseUrl}/rest/v1/rpc/log_app_session`, {
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/log_app_session`, {
       method: 'POST',
       keepalive: true,
       headers: {
         'Content-Type': 'application/json',
-        apikey: supabaseConfig.supabaseAnonKey,
+        apikey: SUPABASE_ANON_KEY,
         Authorization: `Bearer ${accessToken}`
       },
       body: JSON.stringify(rpcParams(current, true))
@@ -135,11 +134,10 @@ function endCurrent() {
 
 /**
  * Inicia o registro da sessão quando o usuário já está logado.
- * Só roda no app desktop (Electron).
  * @param {{id: string}} user
  */
 export async function startUsageTracking(user) {
-  if (!window.electronAPI?.isElectron || !user?.id || current) return;
+  if (!user?.id || current) return;
 
   try {
     const supabase = await getSupabase();
@@ -155,7 +153,6 @@ export async function startUsageTracking(user) {
       window.addEventListener('app:reset-library', endCurrent);
     }
 
-    supabaseConfig = await getSupabaseConfig();
     const { data } = await supabase.auth.getSession();
     accessToken = data?.session?.access_token || null;
 

@@ -197,9 +197,7 @@
       }
 
       // 2. Exibir interface com ações claras
-      actionsEl.style.display = 'flex';
-      actionsEl.style.flexDirection = 'column';
-      actionsEl.style.gap = '10px';
+      actionsEl.style.display = 'block';
       actionsEl.innerHTML = `
         <a href="${desktopUrl}" class="btn-return-login">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -208,9 +206,6 @@
             <line x1="12" y1="22.08" x2="12" y2="12"></line>
           </svg>
           <span>Abrir no Vault3D Desktop</span>
-        </a>
-        <a href="/" style="color: #94a3b8; font-size: 0.9rem; text-decoration: none; padding: 6px; transition: color 0.2s;">
-          Continuar no Navegador (Web) &rarr;
         </a>
       `;
     }
