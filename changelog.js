@@ -6,6 +6,16 @@
  */
 export const CHANGELOG = [
   {
+    version: '1.7.1',
+    date: '2026-11-29',
+    title: 'Suas pastas não somem mais',
+    items: [
+      { icon: 'shield', title: 'Pasta arrastada fica salva', text: 'A pasta arrastada para a janela agora volta ao abrir o app, igual à escolhida no botão Adicionar pasta.' },
+      { icon: 'star', title: 'Pasta não encontrada', text: 'Se uma pasta mudou de lugar, foi renomeada ou está num HD externo desligado, ela fica na barra lateral com Localizar e Remover. Ao localizar, os favoritos voltam.' },
+      { icon: 'filter', title: 'Topo fixo', text: 'Título, filtros, Ordenar e o resumo da coleção ficam no topo enquanto você rola a Biblioteca.' }
+    ]
+  },
+  {
     version: '1.7.0',
     date: '2026-11-29',
     title: 'Calculadora de custo e preço',
