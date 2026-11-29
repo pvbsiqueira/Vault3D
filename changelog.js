@@ -6,6 +6,16 @@
  */
 export const CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-11-29',
+    title: 'Calculadora de custo e preço',
+    items: [
+      { icon: 'tag', title: 'Calculadora', text: 'Nova página na barra lateral, abaixo de Filamentos. Informe filamentos, energia, desgaste, falhas e lucro e veja o custo da peça e o preço de venda na hora.' },
+      { icon: 'spool', title: 'Direto do Estoque', text: 'Escolha o carretel do seu Estoque (com a cor ao lado do nome) ou digite o filamento à mão.' },
+      { icon: 'filter', title: 'Carretel novo mais limpo', text: 'Ao cadastrar um carretel, o campo Marca não vem mais preenchido com a do último, e as sugestões mostram todas as marcas.' }
+    ]
+  },
+  {
     version: '1.6.0',
     date: '2026-11-04',
     title: 'Arquivos SVG na Biblioteca',
