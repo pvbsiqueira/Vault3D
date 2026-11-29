@@ -61,7 +61,9 @@
       "!dash/*",
       "!supabase/*",
       "!scripts/*",
-      "!tests{,/**/*}"
+      "!tests{,/**/*}",
+      "!.env",
+      "!divulgacao{,/**/*}"
     ],
     "extraResources": [
       {
