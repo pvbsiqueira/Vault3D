@@ -39,12 +39,23 @@
     syncFormatFilter();
   }
 
+  // A faixa de resumo fica no bloco fixo do topo, mas só aparece junto com a galeria
+  const gallery = document.getElementById('galleryContainer');
+  const statsStrip = document.getElementById('sidebarStatsWidget');
+  function syncStatsStrip() {
+    if (gallery && statsStrip) statsStrip.hidden = gallery.style.display === 'none';
+  }
+  if (gallery && statsStrip) {
+    new MutationObserver(syncStatsStrip).observe(gallery, { attributes: true, attributeFilter: ['style'] });
+    syncStatsStrip();
+  }
+
   // "Revisar" na faixa de resumo abre a seção Duplicados da barra lateral
   const btnReviewDup = document.getElementById('btnStatsReviewDuplicates');
   const navDup = document.getElementById('navDuplicates');
   if (btnReviewDup && navDup) btnReviewDup.addEventListener('click', () => navDup.click());
 
-  // Links externos da barra lateral ("Indicações" e "Grupo do WhatsApp") abrem no navegador padrão
+  // Link externo da barra lateral ("Grupo do WhatsApp") abre no navegador padrão
   document.querySelectorAll('.sidebar-nav-link[data-href]').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (btn.dataset.href) {

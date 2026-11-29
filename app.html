@@ -186,18 +186,8 @@
 
       </div>
 
-      <!-- Links fixos antes do rodapé: Indicações e Grupo do WhatsApp -->
+      <!-- Link fixo antes do rodapé: Grupo do WhatsApp -->
       <div class="sidebar-bottom-links">
-        <button class="sidebar-nav-item sidebar-nav-link sidebar-indicacoes-link" id="navIndicacoes" data-href="https://vault3d.com.br/indicacoes" type="button" title="Filamentos, bicos e acessórios indicados (abre no navegador)">
-          <span class="nav-icon indicacoes-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
-          </span>
-          <span class="nav-label">Indicações</span>
-          <span class="nav-external" aria-hidden="true">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"></path></svg>
-          </span>
-        </button>
-
         <button class="sidebar-nav-item sidebar-nav-link sidebar-whatsapp-link" id="navWhatsappGroup" data-href="https://chat.whatsapp.com/CrSSyEaIZtxCAoj107J29Z?s=cl&amp;p=a&amp;mlu=4&amp;ilr=4" type="button" title="Entrar no Grupo do WhatsApp do Vault3D (abre no navegador)">
           <span class="nav-icon whatsapp-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -270,7 +260,8 @@
       <!-- Conteúdo do Dashboard -->
       <main class="main-content">
 
-        <!-- Cabeçalho da página com ações -->
+        <!-- Cabeçalho da página e faixa de resumo: ficam no topo durante a rolagem -->
+        <div class="page-sticky" id="pageSticky">
         <div class="page-head">
           <div class="page-head-text">
             <h1 class="page-title" id="shellTitle">Todos os modelos</h1>
@@ -350,6 +341,33 @@
             </button>
           </div>
         </div>
+        <!-- Faixa de resumo da coleção -->
+        <section class="stats-strip" id="sidebarStatsWidget" aria-label="Resumo da coleção">
+          <div class="stats-cell">
+            <span class="stats-label" id="statsScopeLabel">Coleção</span>
+            <span class="stats-val" id="fileCountBadge">0 modelos</span>
+          </div>
+          <div class="stats-cell">
+            <span class="stats-label"><span class="format-dot stl"></span>Arquivos STL</span>
+            <span class="stats-val stats-badge stl" id="sidebarStlCountBadge">0.STL</span>
+          </div>
+          <div class="stats-cell">
+            <span class="stats-label"><span class="format-dot tmf"></span>Arquivos 3MF</span>
+            <span class="stats-val stats-badge tmf" id="sidebar3mfCountBadge">0.3MF</span>
+          </div>
+          <div class="stats-cell">
+            <span class="stats-label"><span class="format-dot svg"></span>Arquivos SVG</span>
+            <span class="stats-val stats-badge svg" id="sidebarSvgCountBadge">0.SVG</span>
+          </div>
+          <div class="stats-cell stats-cell-dup" id="statsDuplicatesCell">
+            <span class="stats-label"><span class="format-dot dup"></span>Duplicados</span>
+            <span class="stats-val-row">
+              <span class="stats-val" id="statsDuplicatesCount">0</span>
+              <button class="stats-review-link" id="btnStatsReviewDuplicates" type="button" title="Ver os arquivos duplicados" hidden>Revisar</button>
+            </span>
+          </div>
+        </section>
+        </div>
         
         <!-- Estado Vazio / Dropzone Inicial -->
         <div class="empty-state" id="dropZone">
@@ -384,32 +402,6 @@
 
         <!-- Área de Conteúdo da Galeria -->
         <div id="galleryContainer" style="display: none;">
-          <!-- Faixa de resumo da coleção -->
-          <section class="stats-strip" id="sidebarStatsWidget" aria-label="Resumo da coleção">
-            <div class="stats-cell">
-              <span class="stats-label" id="statsScopeLabel">Coleção</span>
-              <span class="stats-val" id="fileCountBadge">0 modelos</span>
-            </div>
-            <div class="stats-cell">
-              <span class="stats-label"><span class="format-dot stl"></span>Arquivos STL</span>
-              <span class="stats-val stats-badge stl" id="sidebarStlCountBadge">0.STL</span>
-            </div>
-            <div class="stats-cell">
-              <span class="stats-label"><span class="format-dot tmf"></span>Arquivos 3MF</span>
-              <span class="stats-val stats-badge tmf" id="sidebar3mfCountBadge">0.3MF</span>
-            </div>
-            <div class="stats-cell">
-              <span class="stats-label"><span class="format-dot svg"></span>Arquivos SVG</span>
-              <span class="stats-val stats-badge svg" id="sidebarSvgCountBadge">0.SVG</span>
-            </div>
-            <div class="stats-cell stats-cell-dup" id="statsDuplicatesCell">
-              <span class="stats-label"><span class="format-dot dup"></span>Duplicados</span>
-              <span class="stats-val-row">
-                <span class="stats-val" id="statsDuplicatesCount">0</span>
-                <button class="stats-review-link" id="btnStatsReviewDuplicates" type="button" title="Ver os arquivos duplicados" hidden>Revisar</button>
-              </span>
-            </div>
-          </section>
           <!-- Seção Favoritos (exibida quando há itens favoritados) -->
           <section id="favoritesSection" class="gallery-section" style="display: none;">
             <div class="section-header">
