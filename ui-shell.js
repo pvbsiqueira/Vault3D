@@ -42,8 +42,12 @@
   // A faixa de resumo fica no bloco fixo do topo, mas só aparece junto com a galeria
   const gallery = document.getElementById('galleryContainer');
   const statsStrip = document.getElementById('sidebarStatsWidget');
+  const pageSticky = document.getElementById('pageSticky');
   function syncStatsStrip() {
-    if (gallery && statsStrip) statsStrip.hidden = gallery.style.display === 'none';
+    if (!gallery || !statsStrip) return;
+    const hasGallery = gallery.style.display !== 'none';
+    statsStrip.hidden = !hasGallery;
+    if (pageSticky) pageSticky.classList.toggle('has-gallery', hasGallery);
   }
   if (gallery && statsStrip) {
     new MutationObserver(syncStatsStrip).observe(gallery, { attributes: true, attributeFilter: ['style'] });
