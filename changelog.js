@@ -6,6 +6,16 @@
  */
 export const CHANGELOG = [
   {
+    version: '1.8.0',
+    date: '2026-12-23',
+    title: 'Seus modelos com as cores originais',
+    items: [
+      { icon: 'palette', title: '3D nas cores originais', text: 'O 3MF agora aparece em 3D com as cores dos filamentos e a pintura feita no fatiador. STL e 3MF sem cores continuam no azul do app.' },
+      { icon: 'spool', title: 'Lista de filamentos completa', text: 'Ao abrir um 3MF pintado, a lista Filamentos mostra todas as cores usadas, e não só a cor principal da peça.' },
+      { icon: 'layers', title: 'Cores de cada mesa', text: 'As bolinhas de cor da mesa e o selo Multicor também passam a contar as cores pintadas.' }
+    ]
+  },
+  {
     version: '1.7.1',
     date: '2026-11-29',
     title: 'Suas pastas não somem mais',
