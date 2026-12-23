@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { generateSTLThumbnail, generateSVGThumbnail, loadSVGImage, extract3MFThumbnail, extract3MFCoverOptions, parse3MFGeometry } from './thumbnail-generator.js';
+import { generateSTLThumbnail, generateSVGThumbnail, loadSVGImage, extract3MFThumbnail, extract3MFCoverOptions, parse3MFGeometry, DEFAULT_MODEL_COLOR } from './thumbnail-generator.js';
 import { readSVGText, parseSVGSize } from './svg-parser.js';
 import { enrichFromMakerOnline } from './threemf-extras.js';
 import JSZip from './vendor/jszip.js';
@@ -5533,7 +5533,11 @@ async function openViewerModal(model) {
   );
 
   // 3MF lido antes desta versão ainda não tem autor/impressora/anexos: lê de novo em segundo plano
-  const needsExtras = model.type === '3mf' && model.extras === undefined;
+  // O mesmo vale para quem foi lido sem as cores pintadas (com gramas, a lista já veio completa do fatiamento)
+  const needsExtras = model.type === '3mf' && (
+    model.extras === undefined ||
+    Boolean(model.extras && !model.extras.paintRead && !(model.extras.filaments || []).some(f => f.grams))
+  );
 
   if (!model.thumbnailUrl || needsPlateExtraction || needsExtras) {
     (async () => {
@@ -5602,6 +5606,7 @@ function initModalThree() {
   const fillLight = new THREE.DirectionalLight(0x67e8f9, 0.8);
   fillLight.position.set(-100, 50, -100);
   state.modalScene.add(fillLight);
+  state.modalFillLight = fillLight;
 
   state.modalCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 2000);
 
@@ -5816,8 +5821,13 @@ async function loadModelIntoModal(model, plateId = null) {
     geometry.computeBoundingBox();
     const yOffset = (geometry.boundingBox.max.y - geometry.boundingBox.min.y) / 2;
 
+    // Com cores originais, elas vêm no próprio modelo; sem elas, a cor padrão do app
+    const hasOwnColors = Boolean(geometry.getAttribute('color'));
+    // Luz neutra para não tingir as cores originais
+    state.modalFillLight.color.set(hasOwnColors ? 0xffffff : 0x67e8f9);
     const material = new THREE.MeshStandardMaterial({
-      color: 0x1fb6cc,
+      color: hasOwnColors ? 0xffffff : DEFAULT_MODEL_COLOR,
+      vertexColors: hasOwnColors,
       roughness: 0.35,
       metalness: 0.15,
       wireframe: state.isWireframe

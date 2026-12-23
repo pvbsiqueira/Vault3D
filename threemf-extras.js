@@ -6,6 +6,8 @@
  * do autor (pasta Auxiliaries). Tudo é opcional: campos ausentes ficam nulos.
  */
 
+import { readPaintedFilaments } from './threemf-paint.js';
+
 const MAX_ATTACHMENTS = 30;
 
 function findFile(zip, path) {
@@ -160,7 +162,7 @@ async function readSourceInfo(zip) {
 }
 
 /** Lê as configurações do projeto: JSON (Bambu/Orca) ou linhas "; chave = valor" (Prusa) */
-async function readProjectSettings(zip) {
+export async function readProjectSettings(zip) {
   const bambu = findFile(zip, 'Metadata/project_settings.config');
   if (bambu) {
     try {
@@ -228,12 +230,16 @@ function describeInfill(settings) {
 
 /**
  * model_settings.config: quais objetos estão em cada mesa e com qual filamento (extrusora)
- * cada objeto/parte foi pintado. Retorna { plates: Map(id -> {objects, extruders:Set}), usedExtruders:Set, objectCount }
+ * cada objeto/parte será impresso. `painted` (Map objetoId -> Set) soma as cores pintadas no fatiador. Retorna { plates: Map(id -> {objects, extruders:Set}), usedExtruders:Set, objectCount }
  */
-async function readModelSettings(zip) {
+async function readModelSettings(zip, painted = new Map()) {
   const file = findFile(zip, 'Metadata/model_settings.config');
   const result = { plates: new Map(), usedExtruders: new Set(), objectCount: 0, searchHints: [] };
-  if (!file) return result;
+  if (!file) {
+    if (painted.size) result.usedExtruders.add(1);
+    painted.forEach(set => set.forEach(x => result.usedExtruders.add(x)));
+    return result;
+  }
   let text = '';
   try { text = await file.async('string'); } catch (_) { return result; }
 
@@ -257,6 +263,7 @@ async function readModelSettings(zip) {
       if (n > 0) set.add(n);
     }
     if (set.size === 0) set.add(1);
+    (painted.get(m[1]) || []).forEach(x => set.add(x));
     objectExtruders.set(m[1], set);
   }
   result.objectCount = objectExtruders.size;
@@ -305,7 +312,7 @@ async function readModelSettings(zip) {
   return result;
 }
 
-function normalizeColor(c) {
+export function normalizeColor(c) {
   if (!c) return null;
   const m = String(c).match(/#([0-9a-f]{6})/i);
   return m ? `#${m[1].toLowerCase()}` : null;
@@ -379,6 +386,7 @@ export async function extract3MFExtras(zip, plates = [], sliceInfo = new Map()) 
     created: null, application: null, source: null,
     printer: null, printerFull: null, nozzle: null, layerHeight: null, infill: null, support: null, profile: null,
     filaments: [], pieces: null, attachments: [],
+    paintRead: true, // leituras antigas, sem a pintura, não têm este campo
     moFileId: null, moResolved: false, moChecked: false, searchHints: []
   };
 
@@ -431,7 +439,16 @@ export async function extract3MFExtras(zip, plates = [], sliceInfo = new Map()) 
   }
 
   // 3. Peças e filamentos usados por mesa
-  const ms = await readModelSettings(zip);
+  // Fatiado, o arquivo já diz os filamentos usados; com uma cor só, não há o que pintar
+  let painted = new Map();
+  if (sliceInfo.size === 0 && filamentColors.length > 1) {
+    try {
+      painted = await readPaintedFilaments(zip);
+    } catch (e) {
+      console.warn('Erro ao ler a pintura do 3MF:', e);
+    }
+  }
+  const ms = await readModelSettings(zip, painted);
   if (ms.objectCount) extras.pieces = ms.objectCount;
   if (ms.searchHints && ms.searchHints.length) extras.searchHints = ms.searchHints;
 
