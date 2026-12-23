@@ -160,7 +160,7 @@ async function readSourceInfo(zip) {
 }
 
 /** Lê as configurações do projeto: JSON (Bambu/Orca) ou linhas "; chave = valor" (Prusa) */
-async function readProjectSettings(zip) {
+export async function readProjectSettings(zip) {
   const bambu = findFile(zip, 'Metadata/project_settings.config');
   if (bambu) {
     try {
@@ -305,7 +305,7 @@ async function readModelSettings(zip) {
   return result;
 }
 
-function normalizeColor(c) {
+export function normalizeColor(c) {
   if (!c) return null;
   const m = String(c).match(/#([0-9a-f]{6})/i);
   return m ? `#${m[1].toLowerCase()}` : null;

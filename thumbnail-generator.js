@@ -3,6 +3,10 @@ import JSZip from './vendor/jszip.js';
 import { parseSTL } from './stl-parser.js';
 import { readSVGText, parseSVGSize, opaqueBounds, drawingSizeMm } from './svg-parser.js';
 import { extract3MFExtras, enrichFromMakerOnline } from './threemf-extras.js';
+import { readModelColors, paintOfTriangleTag, visibleColor, decodePaint, countPaintLeaves, splitPaintedTriangle } from './threemf-colors.js';
+
+/** Cor de quem não traz cor própria (STL e 3MF sem filamentos) */
+export const DEFAULT_MODEL_COLOR = 0x1fb6cc;
 
 let sharedRenderer = null;
 let sharedScene = null;
@@ -48,7 +52,7 @@ function initOffscreenRenderer() {
   sharedCamera = new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 1000);
 
   const material = new THREE.MeshStandardMaterial({
-    color: 0x1fb6cc,
+    color: DEFAULT_MODEL_COLOR,
     roughness: 0.35,
     metalness: 0.15
   });
@@ -293,6 +297,7 @@ function extractObjectSnippet(xmlText, objId) {
  * - Isola cada objeto/malha em seu próprio escopo de índices de vértices (eliminando distorções de "rocha").
  * - Aplica matrizes afins 4x3 de posicionamento, rotação e escala nos componentes da mesa.
  * - Filtra os modelos pertencentes exclusivamente à mesa (plate) selecionada.
+ * - Quando o 3MF traz as cores dos filamentos, a geometria sai com o atributo `color` (cores originais e pintura).
  */
 export async function parse3MFGeometry(input, targetPlateId = null) {
   const zip = (input && input.file) ? input : await JSZip.loadAsync(input);
@@ -421,17 +426,19 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
 
         instances.push({
           filePath: compFilePath,
+          objId: item.objId,
           meshId: compObjId,
           matrix: combined
         });
       }
       if (!foundComp) {
-        instances.push({ filePath: '3D/3dmodel.model', meshId: item.objId, matrix: item.matrix });
+        instances.push({ filePath: '3D/3dmodel.model', objId: item.objId, meshId: item.objId, matrix: item.matrix });
       }
     } else {
       // Objeto contém malha direta
       instances.push({
         filePath: '3D/3dmodel.model',
+        objId: item.objId,
         meshId: item.objId,
         matrix: item.matrix
       });
@@ -474,6 +481,13 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
     const txt = await f.async('string');
     fileTextCache.set(clean, txt);
     return txt;
+  }
+
+  let modelColors = null;
+  try {
+    modelColors = await readModelColors(zip);
+  } catch (e) {
+    console.warn('Erro ao ler as cores do 3MF:', e);
   }
 
   const meshCache = new Map(); // chave: `${filePath}#${meshId}`
@@ -525,6 +539,16 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
     const t1 = [];
     const t2 = [];
     const t3 = [];
+    // Só os triângulos pintados no fatiador: índice -> pintura decodificada
+    const paints = new Map();
+    let extraTriangles = 0;
+    const readPaint = (tag) => {
+      const text = modelColors && paintOfTriangleTag(tag);
+      const paint = text ? decodePaint(text) : null;
+      if (paint === null) return;
+      paints.set(t1.length - 1, paint);
+      extraTriangles += countPaintLeaves(paint) - 1;
+    };
 
     const triRegex = /<(?:\w+:)?triangle\s+[^>]*?v1=["'](\d+)["'][^>]*?v2=["'](\d+)["'][^>]*?v3=["'](\d+)["'][^>]*?>/gi;
     let tMatch;
@@ -532,6 +556,7 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
       t1.push(parseInt(tMatch[1], 10));
       t2.push(parseInt(tMatch[2], 10));
       t3.push(parseInt(tMatch[3], 10));
+      readPaint(tMatch[0]);
     }
 
     if (t1.length === 0) {
@@ -545,20 +570,23 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
           t1.push(parseInt(m1[1], 10));
           t2.push(parseInt(m2[1], 10));
           t3.push(parseInt(m3[1], 10));
+          readPaint(attrs);
         }
       }
     }
 
-    meshCache.set(cacheKey, { vX, vY, vZ, t1, t2, t3 });
+    meshCache.set(cacheKey, { vX, vY, vZ, t1, t2, t3, paints, extraTriangles });
   }
 
   // 5. Construir o buffer Three.js com todas as instâncias transformadas
   let totalTriangles = 0;
+  let drawnTriangles = 0; // a pintura pode dividir um triângulo em vários
   for (const inst of instances) {
     const cacheKey = `${inst.filePath}#${inst.meshId}`;
     const meshData = meshCache.get(cacheKey);
     if (meshData) {
       totalTriangles += meshData.t1.length;
+      drawnTriangles += meshData.t1.length + meshData.extraTriangles;
     }
   }
 
@@ -566,8 +594,20 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
     throw new Error('Nenhum triângulo 3D encontrado nos objetos desta mesa');
   }
 
-  const positions = new Float32Array(totalTriangles * 9);
+  const positions = new Float32Array(drawnTriangles * 9);
+  const colors = modelColors ? new Float32Array(drawnTriangles * 9) : null;
+  const palette = modelColors ? modelColors.palette.map(hex => new THREE.Color(hex ? visibleColor(hex) : DEFAULT_MODEL_COLOR)) : [];
   let pIdx = 0;
+  const pushTriangle = (filament, p1, p2, p3) => {
+    if (colors) {
+      const color = palette[filament - 1] || palette[0];
+      for (let k = 0; k < 9; k += 3) color.toArray(colors, pIdx + k);
+    }
+    // No Three.js: X = tx, Y = tz (altura acima da mesa), Z = -ty (profundidade)
+    for (const p of [p1, p2, p3]) {
+      positions[pIdx++] = p[0]; positions[pIdx++] = p[2]; positions[pIdx++] = -p[1];
+    }
+  };
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   let volumeTotal = 0;
@@ -577,7 +617,7 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
     const meshData = meshCache.get(cacheKey);
     if (!meshData) continue;
 
-    const { vX, vY, vZ, t1, t2, t3 } = meshData;
+    const { vX, vY, vZ, t1, t2, t3, paints } = meshData;
     const M = inst.matrix;
     const numTris = t1.length;
 
@@ -604,10 +644,14 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
       const ty3 = M[1]*x3 + M[4]*y3 + M[7]*z3 + M[10];
       const tz3 = M[2]*x3 + M[5]*y3 + M[8]*z3 + M[11];
 
-      // No Three.js: X = tx, Y = tz (altura acima da mesa), Z = -ty (profundidade)
-      positions[pIdx++] = tx1; positions[pIdx++] = tz1; positions[pIdx++] = -ty1;
-      positions[pIdx++] = tx2; positions[pIdx++] = tz2; positions[pIdx++] = -ty2;
-      positions[pIdx++] = tx3; positions[pIdx++] = tz3; positions[pIdx++] = -ty3;
+      const p1 = [tx1, ty1, tz1], p2 = [tx2, ty2, tz2], p3 = [tx3, ty3, tz3];
+      const ownFilament = modelColors ? modelColors.filamentOf(inst.objId, inst.meshId, i) : 1;
+      const paint = paints.get(i);
+      if (paint === undefined) {
+        pushTriangle(ownFilament, p1, p2, p3);
+      } else {
+        splitPaintedTriangle(paint, p1, p2, p3, (filament, a, b, c) => pushTriangle(filament || ownFilament, a, b, c));
+      }
 
       // Limites em coordenadas da impressora
       if (tx1 < minX) minX = tx1; if (tx1 > maxX) maxX = tx1;
@@ -632,6 +676,7 @@ export async function parse3MFGeometry(input, targetPlateId = null) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  if (colors) geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
   geometry.center();
   geometry.computeBoundingSphere();
