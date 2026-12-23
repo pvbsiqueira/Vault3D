@@ -3,7 +3,8 @@ import JSZip from './vendor/jszip.js';
 import { parseSTL } from './stl-parser.js';
 import { readSVGText, parseSVGSize, opaqueBounds, drawingSizeMm } from './svg-parser.js';
 import { extract3MFExtras, enrichFromMakerOnline } from './threemf-extras.js';
-import { readModelColors, paintOfTriangleTag, visibleColor, decodePaint, countPaintLeaves, splitPaintedTriangle } from './threemf-colors.js';
+import { readModelColors, visibleColor } from './threemf-colors.js';
+import { paintOfTriangleTag, decodePaint, countPaintLeaves, splitPaintedTriangle } from './threemf-paint.js';
 
 /** Cor de quem não traz cor própria (STL e 3MF sem filamentos) */
 export const DEFAULT_MODEL_COLOR = 0x1fb6cc;

@@ -5533,7 +5533,11 @@ async function openViewerModal(model) {
   );
 
   // 3MF lido antes desta versão ainda não tem autor/impressora/anexos: lê de novo em segundo plano
-  const needsExtras = model.type === '3mf' && model.extras === undefined;
+  // O mesmo vale para quem foi lido sem as cores pintadas (com gramas, a lista já veio completa do fatiamento)
+  const needsExtras = model.type === '3mf' && (
+    model.extras === undefined ||
+    Boolean(model.extras && !model.extras.paintRead && !(model.extras.filaments || []).some(f => f.grams))
+  );
 
   if (!model.thumbnailUrl || needsPlateExtraction || needsExtras) {
     (async () => {
