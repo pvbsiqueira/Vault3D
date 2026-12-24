@@ -9,7 +9,7 @@ import { buildPixCode } from './pix-code.js';
  * Dados de quem recebe o PIX. A chave aparece para todo mundo que abrir a página.
  * Formatos: e-mail, celular (+5511999999999), CPF/CNPJ (só números) ou chave aleatória.
  */
-export const PIX = { key: '', name: 'Paulo Siqueira', city: 'BRASIL' };
+export const PIX = { key: 'dd33cfb0-c056-405b-9c2a-41060f1ee57c', name: 'Paulo Siqueira', city: 'BRASIL' };
 
 const INSTAGRAM_URL = 'https://www.instagram.com/eustudio.3d/';
 const QR_MARGIN = 4;
