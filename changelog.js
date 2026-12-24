@@ -2,9 +2,19 @@
  * Novidades de cada versão, mostradas na janela "Novidades" depois de uma atualização.
  * A primeira entrada é sempre a versão deste instalador. De 3 a 5 itens curtos por versão.
  * icon: spool | palette | tag | gift | shield | offline | star | rename | layers | filter | settings | vector
- * action (opcional): 'filaments' ou 'settings' mostra um botão que leva até a tela
+ * action (opcional): 'filaments', 'settings' ou 'project' mostra um botão que leva até a tela
  */
 export const CHANGELOG = [
+  {
+    version: '1.9.0',
+    date: '2026-12-24',
+    title: 'Conheça quem faz o Vault3D',
+    items: [
+      { icon: 'star', title: 'Nova página Projeto', text: 'No fim da barra lateral, acima do Grupo do WhatsApp: de onde veio o Vault3D e quem cuida dele.', action: 'project' },
+      { icon: 'tag', title: 'Fale comigo no Instagram', text: 'Dúvida, ideia ou problema? O botão da página abre o @eustudio.3d.' },
+      { icon: 'gift', title: 'Apoie com um cafezinho', text: 'Quem puder ajudar encontra um QR Code e um PIX copia e cola, com o valor que quiser. O app continua o mesmo para todo mundo.' }
+    ]
+  },
   {
     version: '1.8.0',
     date: '2026-12-23',
