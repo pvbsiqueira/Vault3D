@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="filaments.css">
   <link rel="stylesheet" href="calculator.css">
+  <link rel="stylesheet" href="project.css">
   <link rel="stylesheet" href="whats-new.css">
   <link rel="icon" type="image/png" href="build/icon.png">
 </head>
@@ -186,8 +187,15 @@
 
       </div>
 
-      <!-- Link fixo antes do rodapé: Grupo do WhatsApp -->
+      <!-- Itens fixos antes do rodapé: Projeto, Grupo do WhatsApp e Configurações -->
       <div class="sidebar-bottom-links">
+        <button class="sidebar-nav-item" id="navProject" data-section="project" type="button" title="Quem faz o Vault3D e como apoiar">
+          <span class="nav-icon project-nav-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"></path><path d="M6 2v2M10 2v2M14 2v2"></path></svg>
+          </span>
+          <span class="nav-label">Projeto</span>
+        </button>
+
         <button class="sidebar-nav-item sidebar-nav-link sidebar-whatsapp-link" id="navWhatsappGroup" data-href="https://chat.whatsapp.com/CrSSyEaIZtxCAoj107J29Z?s=cl&amp;p=a&amp;mlu=4&amp;ilr=4" type="button" title="Entrar no Grupo do WhatsApp do Vault3D (abre no navegador)">
           <span class="nav-icon whatsapp-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -521,6 +529,9 @@
 
         <!-- Página Calculadora: custo e preço de venda de uma peça (calculator-page.js) -->
         <div id="calculatorContainer" class="calculator-view" style="display: none;"></div>
+
+        <!-- Página Projeto (project-page.js) -->
+        <div id="projectContainer" class="project-view" style="display: none;"></div>
 
       </main>
     </div>

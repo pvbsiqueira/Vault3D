@@ -1,0 +1,39 @@
+/* ---------- Página Projeto ---------- */
+.project-view { flex-direction: column; padding-bottom: 28px; font-family: var(--font-ui); }
+.sidebar-nav-item .project-nav-icon { color: var(--text-secondary); }
+.sidebar-nav-item.active .project-nav-icon { color: var(--accent); }
+body.is-project-page .btn-whats-new { display: none; }
+
+.project-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; max-width: 960px; }
+.project-card {
+  display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; min-width: 0;
+  background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.project-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--text-primary); }
+.project-card p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text-secondary); }
+
+.project-instagram {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px;
+  border: 1px solid var(--accent-line); border-radius: var(--radius-md); background: var(--accent-soft);
+  color: var(--accent); font: 600 13.5px var(--font-ui); cursor: pointer;
+}
+.project-instagram:hover { border-color: var(--accent); }
+
+/* Fundo branco: o leitor do banco precisa do contraste */
+.project-qr { align-self: center; width: 220px; height: 220px; border-radius: var(--radius-lg); overflow: hidden; background: #fff; }
+.project-qr svg { display: block; width: 100%; height: 100%; }
+.project-qr.is-pending {
+  display: grid; place-items: center; padding: 24px; text-align: center; font-size: 12.5px;
+  color: var(--text-secondary); background: transparent; border: 1px dashed var(--line-strong);
+}
+.project-code-label { font-size: 11.5px; color: var(--text-secondary); }
+.project-code { display: flex; gap: 8px; margin-top: -6px; }
+.project-code input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px; text-overflow: ellipsis;
+  background: var(--bg-card); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  color: var(--text-primary); font: 400 12px var(--font-mono);
+}
+
+@media (max-width: 1000px) {
+  .project-layout { grid-template-columns: minmax(0, 1fr); }
+}

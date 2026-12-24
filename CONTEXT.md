@@ -58,6 +58,10 @@ O Custo da peça acrescido da porcentagem de lucro que o usuário escolheu.
 O ranking dos modelos mais baixados no MakerWorld e no MakerOnline, mostrado dentro do app.
 _Avoid_: Trending, populares
 
+**Projeto**:
+A página que conta quem faz o Vault3D, leva ao Instagram e recebe apoio por PIX. Não tem relação com os antigos Projetos que agrupavam Modelos (ADR 0001).
+_Avoid_: Sobre, doações
+
 **Indicações**:
 Produtos recomendados (filamentos, bicos, acessórios), abertos no navegador a partir do app.
 _Avoid_: Produtos recomendados, afiliados

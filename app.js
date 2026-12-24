@@ -12,6 +12,7 @@ import { loadFavorites, saveFavorites, applyFavorites, addFileFavorite, removeFi
 import { initWhatsNew } from './whats-new.js';
 import { initFilamentStock, renderFilamentPage, setFilamentSearch, filamentStatusHtml, hasSpools } from './filament-stock.js';
 import { initCalculator, showCalculator } from './calculator-page.js';
+import { initProjectPage } from './project-page.js';
 import { initSlicerPicker, slicerSplitHtml, openSlicerMenu, getDefaultSlicerName, getSlicerState, onSlicersChanged, getSlicerNames, getLastSlicer, setLastSlicer, slicerIconHtml, refreshSlicerSettings, pickSvgSlicerId } from './slicer-picker.js';
 
 // Formatos de Modelo que o app lê das Pastas conectadas
@@ -27,7 +28,7 @@ const state = {
   activeSubfolderPath: null, // Caminho relativo da subpasta ativa ou null (toda a pasta)
   collapsedFolders: new Set(), // Set com chaves de pastas/subpastas recolhidas
   activeFilter: 'all', // 'all', 'stl', '3mf', 'svg', 'duplicates'
-  activeSection: 'all', // 'all', 'favorites', 'duplicates', 'trending', 'filaments', 'calculator', 'settings'
+  activeSection: 'all', // 'all', 'favorites', 'duplicates', 'trending', 'filaments', 'calculator', 'project', 'settings'
   searchQuery: '',
   modalScene: null,
   modalCamera: null,
@@ -96,6 +97,8 @@ const navFilaments = document.getElementById('navFilaments');
 const filamentsContainer = document.getElementById('filamentsContainer');
 const navCalculator = document.getElementById('navCalculator');
 const calculatorContainer = document.getElementById('calculatorContainer');
+const navProject = document.getElementById('navProject');
+const projectContainer = document.getElementById('projectContainer');
 const sidebarAllCountBadge = document.getElementById('sidebarAllCountBadge');
 const sidebarFavoritesCountBadge = document.getElementById('sidebarFavoritesCountBadge');
 const sidebarDuplicatesCountBadge = document.getElementById('sidebarDuplicatesCountBadge');
@@ -330,8 +333,8 @@ function init() {
     }
   });
 
-  // Navegação da Barra Lateral (Todos / Favoritos / Em Alta / Duplicados / Filamentos / Calculadora / Configurações)
-  [navAllModels, navFavorites, navTrending, navDuplicates, navFilaments, navCalculator, navSettings].forEach(navBtn => {
+  // Navegação da Barra Lateral (Todos / Favoritos / Em Alta / Duplicados / Filamentos / Calculadora / Projeto / Configurações)
+  [navAllModels, navFavorites, navTrending, navDuplicates, navFilaments, navCalculator, navProject, navSettings].forEach(navBtn => {
     if (!navBtn) return;
     navBtn.addEventListener('click', () => {
       const section = navBtn.dataset.section || 'all';
@@ -467,6 +470,12 @@ function init() {
     openExternal: (url) => window.open(url, '_blank', 'noopener')
   });
   initCalculator({ container: calculatorContainer });
+  initProjectPage({
+    container: projectContainer,
+    openExternal: (url) => window.open(url, '_blank', 'noopener'),
+    copyText: copyTextToClipboard,
+    notify: showToast
+  });
   // "Configurar fatiadores…" no menu da setinha abre a página Configurações
   document.addEventListener('vault3d:open-settings', () => {
     if (typeof closeViewerModal === 'function' && viewerModal && viewerModal.classList.contains('active')) closeViewerModal();
@@ -658,9 +667,9 @@ function copyModalFullPath() {
   }
 }
 
-/** Em Alta, Filamentos, Calculadora e Configurações ocupam a área da biblioteca: a galeria fica escondida */
+/** Em Alta, Filamentos, Calculadora, Projeto e Configurações ocupam a área da biblioteca: a galeria fica escondida */
 function isOffLibrarySection() {
-  return state.activeSection === 'trending' || state.activeSection === 'settings' || state.activeSection === 'filaments' || state.activeSection === 'calculator';
+  return state.activeSection === 'trending' || state.activeSection === 'settings' || state.activeSection === 'filaments' || state.activeSection === 'calculator' || state.activeSection === 'project';
 }
 
 /**
@@ -670,26 +679,29 @@ function setNavSection(section) {
   state.activeSection = section;
   state.currentPage = 1;
 
-  [navAllModels, navFavorites, navTrending, navDuplicates, navFilaments, navCalculator, navSettings].forEach(btn => {
+  [navAllModels, navFavorites, navTrending, navDuplicates, navFilaments, navCalculator, navProject, navSettings].forEach(btn => {
     if (btn) btn.classList.toggle('active', btn.dataset.section === section);
   });
 
-  // Páginas Configurações, Filamentos e Calculadora: escondem a biblioteca
+  // Páginas Configurações, Filamentos, Calculadora e Projeto: escondem a biblioteca
   const isSettings = section === 'settings';
   const isFilaments = section === 'filaments';
   const isCalculator = section === 'calculator';
+  const isProject = section === 'project';
   if (settingsContainer) settingsContainer.style.display = isSettings ? 'flex' : 'none';
   if (filamentsContainer) filamentsContainer.style.display = isFilaments ? 'flex' : 'none';
   if (calculatorContainer) calculatorContainer.style.display = isCalculator ? 'flex' : 'none';
+  if (projectContainer) projectContainer.style.display = isProject ? 'flex' : 'none';
   document.body.classList.toggle('is-settings-page', isSettings);
   document.body.classList.toggle('is-filaments-page', isFilaments);
   document.body.classList.toggle('is-calculator-page', isCalculator);
+  document.body.classList.toggle('is-project-page', isProject);
   document.body.classList.toggle('is-trending-page', section === 'trending');
   if (searchInput) {
     if (!searchInput.dataset.libraryPlaceholder) searchInput.dataset.libraryPlaceholder = searchInput.placeholder;
     searchInput.placeholder = isFilaments ? 'Buscar carretel' : searchInput.dataset.libraryPlaceholder;
   }
-  if (isSettings || isFilaments || isCalculator) {
+  if (isSettings || isFilaments || isCalculator || isProject) {
     if (dropZone) dropZone.style.display = 'none';
     if (galleryContainer) galleryContainer.style.display = 'none';
     if (trendingContainer) trendingContainer.style.display = 'none';
@@ -711,6 +723,11 @@ function setNavSection(section) {
       if (currentViewTitle) currentViewTitle.textContent = 'Calculadora';
       if (shellSubtitle) shellSubtitle.textContent = 'Custo e preço de venda de uma peça.';
       showCalculator();
+      return;
+    }
+    if (isProject) {
+      if (currentViewTitle) currentViewTitle.textContent = 'Projeto';
+      if (shellSubtitle) shellSubtitle.textContent = 'Quem faz o Vault3D e como apoiar.';
       return;
     }
     if (currentViewTitle) currentViewTitle.textContent = 'Configurações';
@@ -4305,7 +4322,7 @@ function updatePaginationUI(total, totalPages, startIdx, endIdx) {
  * e carregamento estritamente sob demanda para cards em tela
  */
 function renderGallery() {
-  if (state.activeSection === 'settings' || state.activeSection === 'filaments' || state.activeSection === 'calculator') return;
+  if (state.activeSection === 'settings' || state.activeSection === 'filaments' || state.activeSection === 'calculator' || state.activeSection === 'project') return;
   if (state.activeSection === 'trending') {
     if (trendingState.data) {
       renderTrendingSection(trendingState.data);
