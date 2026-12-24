@@ -40,9 +40,10 @@ export function initProjectPage({ container, openExternal, copyText, notify, pix
     <div class="project-layout">
       <section class="project-card">
         <h2 class="project-title">Feito por uma pessoa só</h2>
-        <p>O Vault3D nasceu para resolver um problema bem comum de quem imprime em 3D: achar aquele arquivo perdido no meio de um monte de pastas.</p>
-        <p>Não tem empresa nem equipe por trás. Uma pessoa só cuida de tudo: cria as telas, escreve o código, corrige os erros e lê as sugestões de quem usa.</p>
-        <p>Quer acompanhar as novidades ou mandar uma ideia? Me chama no Instagram:</p>
+        <p>O Vault3D nasceu de uma necessidade minha, depois de comprar minha primeira impressora 3D e ter que lidar com uma enxurrada de arquivos!</p>
+        <p>Hoje ele é mantido pela famosa Euquipe, ou seja, eu pra tudo, haha! Pra ser sincero, tenho uma ajuda enorme do meu mano Claude! Mas somos só nós 2 mesmo.</p>
+        <p>Espero que o projeto te ajude e facilite o seu dia a dia! Grande abraço!</p>
+        <p>Qualquer coisa, chama no Insta:</p>
         <button class="project-instagram" type="button" data-project-instagram title="Abrir o Instagram (abre no navegador)">
           ${INSTAGRAM_ICON}<span>@eustudio.3d</span>${EXTERNAL_ICON}
         </button>
@@ -51,7 +52,7 @@ export function initProjectPage({ container, openExternal, copyText, notify, pix
       <section class="project-card project-pix">
         <h2 class="project-title">Me ajude a manter o projeto com um cafezinho ☕</h2>
         ${code ? `
-          <p>Aponte a câmera do app do seu banco para o QR Code. O valor é você quem escolhe.</p>
+          <p>Quem puder, dá uma moral aí :)</p>
           <div class="project-qr">${qrSvg(code)}</div>
           <label class="project-code-label" for="projectPixCode">PIX copia e cola</label>
           <div class="project-code">
