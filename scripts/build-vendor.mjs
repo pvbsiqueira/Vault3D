@@ -1,4 +1,4 @@
-// Gera a pasta vendor/ com as bibliotecas usadas pelo app (Three.js, JSZip e Supabase),
+// Gera a pasta vendor/ com as bibliotecas usadas pelo app (Three.js, JSZip, Supabase e gerador de QR Code),
 // para o app não depender de CDN na hora de abrir e funcionar sem internet.
 // Uso: npm install && npm run vendor
 import { build } from 'esbuild';
@@ -40,4 +40,10 @@ await build({
   ...common,
   stdin: { contents: "export { createClient } from '@supabase/supabase-js';", resolveDir: process.cwd() },
   outfile: path.join(outDir, 'supabase.js')
+});
+
+await build({
+  ...common,
+  stdin: { contents: "export { default } from 'qrcode-generator';", resolveDir: process.cwd() },
+  outfile: path.join(outDir, 'qrcode.js')
 });
