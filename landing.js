@@ -257,7 +257,7 @@
     .then(function (res) { return res.json(); })
     .then(function (data) {
       if (!data) return;
-      if (data.tag_name) document.querySelectorAll('[data-version]').forEach(function (el) { el.textContent = data.tag_name.replace(/^v/, ''); });
+      if (data.tag_name) document.querySelectorAll('[data-version]').forEach(function (el) { el.textContent = 'Versão ' + data.tag_name.replace(/^v/, ''); });
       if (Array.isArray(data.assets)) {
         var exe = data.assets.find(function (a) { return a.name && a.name.toLowerCase().endsWith('.exe'); });
         if (exe && exe.browser_download_url) document.querySelectorAll('[data-download]').forEach(function (b) { b.href = exe.browser_download_url; });
