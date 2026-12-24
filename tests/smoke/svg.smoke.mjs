@@ -109,7 +109,12 @@ test('Com um fatiador que abre SVG, o botão mostra ele e o menu esconde os que 
   assert.equal(await btn.getAttribute('data-slicer-key'), SVG_KEY);
   assert.match((await btn.textContent()).trim(), /OrcaSlicer/);
 
-  await svgCard.locator('.btn-slicer-caret').click();
+  // O menu fecha quando a página rola: traz o card para a tela e espera a rolagem acabar antes de clicar.
+  // A posição do card muda com a data dos arquivos de exemplo.
+  const caret = svgCard.locator('.btn-slicer-caret');
+  await caret.scrollIntoViewIfNeeded();
+  await window.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await caret.click();
   const ids = await window.locator('.slicer-menu .slicer-menu-item[data-slicer-id]').evaluateAll(els => els.map(el => el.dataset.slicerId));
   assert.deepEqual(ids, ['orca']);
   await window.keyboard.press('Escape');
